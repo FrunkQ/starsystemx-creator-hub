@@ -1,0 +1,214 @@
+{
+  "about": "What a pack is, read from what it carries (store packs design sections 3 and 9.5, SP1). One table for the kernel (crates/sse-pack/src/label.rs), the app (packages/ui-contract/src/pack-label.ts) and, by copy, the Explorers store, so they cannot disagree. A key is a key of `provides` or of `provides.other`. A key not listed adds nothing; the kind the author wrote still counts. Nothing is refused for its kind (Alex, 27 Nov 2026 12:05 UTC: 'sneaking physics in is fine - it will ALSO be categorised as physics').",
+  "kinds": [
+    {
+      "kind": "physics",
+      "words": "Changes physics. Everything it touches is marked."
+    },
+    {
+      "kind": "universe",
+      "words": "Adds things. Changes no physics."
+    },
+    {
+      "kind": "game-system",
+      "words": "Reads game codes off the physics. Never feeds it."
+    },
+    {
+      "kind": "presentation",
+      "words": "Changes how things look. Changes no numbers."
+    },
+    {
+      "kind": "suite",
+      "words": "Changes how things look. Changes no numbers."
+    },
+    {
+      "kind": "base-physics",
+      "words": "The physics SSE4 ships with."
+    }
+  ],
+  "what": [
+    {
+      "id": "physics",
+      "kind": "physics",
+      "shelf": "physics",
+      "keys": [
+        "flows",
+        "boxes",
+        "quantity_kinds",
+        "blocks",
+        "replaces",
+        "reference",
+        "materials",
+        "colours",
+        "constants",
+        "climate",
+        "surface",
+        "habitat_rules",
+        "gas_mixes",
+        "cosmology",
+        "light",
+        "sensing",
+        "nav",
+        "placement",
+        "time",
+        "processes",
+        "patch_model",
+        "element_sources",
+        "small_bodies",
+        "life_support"
+      ],
+      "prefixes": [
+        "weather",
+        "life_"
+      ]
+    },
+    {
+      "id": "constructs",
+      "kind": "universe",
+      "shelf": "constructs-and-parts",
+      "keys": [
+        "ship_design",
+        "ship_designs",
+        "ships",
+        "constructs",
+        "stations",
+        "station_design",
+        "station_shapes",
+        "craft",
+        "structures",
+        "vessels",
+        "builds",
+        "nav_ships",
+        "recipes",
+        "examples"
+      ]
+    },
+    {
+      "id": "parts",
+      "kind": "universe",
+      "shelf": "constructs-and-parts",
+      "keys": [
+        "parts",
+        "engines",
+        "engine_notes",
+        "components",
+        "modules",
+        "drives",
+        "palette",
+        "tech",
+        "weapons",
+        "eras"
+      ]
+    },
+    {
+      "id": "setting",
+      "kind": "universe",
+      "shelf": "settings",
+      "keys": [
+        "templates",
+        "dressing",
+        "dressing_rules",
+        "places",
+        "factions",
+        "programs",
+        "calendar",
+        "calendars",
+        "units",
+        "tags",
+        "tag_groups",
+        "rules",
+        "sol",
+        "crews",
+        "memorials",
+        "in_memory",
+        "catalogues",
+        "triggers",
+        "intents",
+        "record",
+        "resources",
+        "files",
+        "waiting",
+        "alpha_centauri",
+        "kepler_16"
+      ]
+    },
+    {
+      "id": "game-system",
+      "kind": "game-system",
+      "shelf": "game-systems",
+      "keys": [
+        "code_sheets",
+        "sifters",
+        "difficulty",
+        "rolls",
+        "observe",
+        "sensors"
+      ]
+    },
+    {
+      "id": "looks",
+      "kind": "presentation",
+      "shelf": "looks",
+      "keys": [
+        "themes",
+        "skins",
+        "lenses",
+        "tours",
+        "views",
+        "view_styles",
+        "overlays",
+        "names",
+        "schemes",
+        "vocabulary",
+        "classes",
+        "axes",
+        "atlas",
+        "ship_styles",
+        "station_skin",
+        "holding_cards"
+      ]
+    }
+  ],
+  "neutral": [
+    "about",
+    "credit",
+    "credits",
+    "notice",
+    "sources",
+    "contents"
+  ],
+  "shelves": [
+    {
+      "id": "campaigns",
+      "words": "Campaigns and worlds"
+    },
+    {
+      "id": "settings",
+      "words": "Settings"
+    },
+    {
+      "id": "constructs-and-parts",
+      "words": "Constructs and parts"
+    },
+    {
+      "id": "game-systems",
+      "words": "Game systems"
+    },
+    {
+      "id": "physics",
+      "words": "Physics"
+    },
+    {
+      "id": "looks",
+      "words": "Looks, names and tours"
+    }
+  ],
+  "kind_shelf": {
+    "physics": "physics",
+    "base-physics": "physics",
+    "universe": "settings",
+    "game-system": "game-systems",
+    "presentation": "looks",
+    "suite": "looks"
+  }
+}

@@ -10,11 +10,16 @@
 // Not the explorer's own badges (`badges.ts`, achievements earned by doing things); these describe
 // a thing on a shelf.
 //
+// WHAT A PACK CARRIES comes from SSE4's own table (`v4/pack-contents.json`, a copy of SSE4
+// `crates/sse-pack/pack-contents.json`), so a pack's badges here are the kinds the app shows on its card.
+// Real data and Free only come from `about.downloaded_data` (SP3), stored as the `real_data` contents slug.
+//
 // NOT YET WORKED OUT, and why (each arrives with the package named):
-//   Real data, Free only   need the pack's `downloaded_data`, which the store does not read yet (SP3)
 //   a price                needs paid packs switched on (PP); until then everything is Free
 //   Update, Yours          the app's own, never the store's
 // ============================================================================================
+
+import { whatOfKey } from './v4/packLabel';
 
 export type BadgeGroup = 'app' | 'what' | 'where' | 'money' | 'state';
 
@@ -34,7 +39,9 @@ export const ITEM_BADGES: ItemBadgeDef[] = [
   { id: 'looks', words: 'Looks', line: 'Changes how things look or are named. Changes no numbers.', group: 'what' },
   { id: 'fan', words: 'Fan-made', line: 'Unofficial fan work for a setting that belongs to someone else. Always free.', group: 'where' },
   { id: 'fictional', words: 'Fictional physics', line: 'Its results are marked fictional wherever they are used.', group: 'where' },
+  { id: 'real-data', words: 'Real data', line: 'Holds values from a real catalogue; its sources are credited.', group: 'where' },
   { id: 'free', words: 'Free', line: 'Free to download and use.', group: 'money' },
+  { id: 'free-only', words: 'Free only', line: 'Holds data from catalogues that may not be sold, so it is always free.', group: 'money' },
   { id: 'needs', words: 'Needs packs', line: 'Needs other packs; SSE4 offers to fetch them.', group: 'state' },
   { id: 'withdrawn', words: 'Withdrawn', line: 'Taken off the shelf by its maker. Its address still works.', group: 'state' },
   { id: 'draft', words: 'Draft', line: 'Not published yet. Only its maker sees it.', group: 'state' }
@@ -54,16 +61,16 @@ function make(ids: Iterable<string>, needs = 0): ItemBadge[] {
   });
 }
 
-// What carrying each content slug (read.ts `containsOf`) makes an item. A slug not listed here adds
-// no "what it is" badge of its own; the kind written in the file still does.
-const CONSTRUCTS = ['ship_designs', 'ships', 'constructs', 'stations', 'craft', 'structures', 'vessels'];
-const PARTS = ['parts', 'engines', 'components', 'modules', 'drives'];
-const GAME = ['code_sheets', 'rules', 'sifters', 'difficulty'];
-const PHYSICS = ['flows', 'boxes', 'quantity_kinds', 'block_edits', 'gas_mixes', 'reference', 'materials', 'colours', 'constants',
-  'surface', 'climate', 'cosmology', 'light', 'nav', 'placement', 'patch_model', 'time', 'weather', 'life', 'habitat_rules', 'observe'];
-const LOOKS = ['themes', 'lenses', 'tours', 'view_styles', 'overlays', 'name_schemes', 'vocabulary', 'class_atlas', 'ship_styles'];
-const SETTING = ['templates', 'dressing_rules', 'places', 'factions', 'programs', 'calendars', 'unit_schemes', 'tag_groups',
-  'sol', 'crews', 'memorials', 'in_memory', 'catalogues', 'triggers', 'intents', 'record'];
+// The store's contents slugs (`read.ts` `containsSlug`) fold some manifest keys together; these name
+// the manifest key SSE4's table knows them by.
+const SLUG_KEY: Record<string, string> = {
+  unit_schemes: 'units', name_schemes: 'names', class_atlas: 'classes', life: 'life_history'
+};
+
+/** The "what it is" badge one contents slug gives, from SSE4's table. */
+export function whatOfSlug(slug: string): string | undefined {
+  return whatOfKey(slug)?.id ?? (SLUG_KEY[slug] ? whatOfKey(SLUG_KEY[slug])?.id : undefined);
+}
 
 export interface V4BadgeInput {
   kind: 'campaign' | 'pack';
@@ -85,21 +92,25 @@ export function v4Badges(item: V4BadgeInput): ItemBadge[] {
   if (item.kind === 'campaign') ids.push('campaign');
   else {
     const kinds = item.pack_kinds ?? [];
-    const has = (list: string[]) => list.some((s) => (item.provides ?? {})[s]);
+    const carried = new Set(Object.entries(item.provides ?? {}).filter(([, n]) => n).map(([s]) => whatOfSlug(s)).filter((x): x is string => !!x));
     let what = 0;
     const add = (id: string) => { ids.push(id); what++; };
-    if (has(CONSTRUCTS)) add('constructs');
-    if (has(PARTS)) add('parts');
-    if (has(SETTING)) add('setting');
-    if (has(GAME) || kinds.includes('game-system')) add('game-system');
-    if (has(LOOKS) || kinds.includes('presentation') || kinds.includes('suite')) add('looks');
-    if (has(PHYSICS) || kinds.includes('physics') || kinds.includes('base-physics')) add('physics');
+    if (carried.has('constructs')) add('constructs');
+    if (carried.has('parts')) add('parts');
+    if (carried.has('setting')) add('setting');
+    if (carried.has('game-system') || kinds.includes('game-system')) add('game-system');
+    if (carried.has('looks') || kinds.includes('presentation') || kinds.includes('suite')) add('looks');
+    if (carried.has('physics') || kinds.includes('physics') || kinds.includes('base-physics')) add('physics');
     // A universe pack whose contents name nothing above is still a setting, as its kind says.
     if (kinds.includes('universe') && !ids.some((i) => ['constructs', 'parts', 'setting'].includes(i))) add('setting');
     if (kinds.includes('tag-set') && !what) add('looks');
   }
   if (item.fan_setting) ids.push('fan');
   if (item.fictional) ids.push('fictional');
+  if ((item.provides ?? {}).real_data) {
+    ids.push('real-data', 'free-only');
+    ids.splice(ids.indexOf('free'), 1);
+  }
   const needs = (item.requires ?? []).length;
   if (needs) ids.push('needs');
   if (item.state === 'withdrawn') ids.push('withdrawn');

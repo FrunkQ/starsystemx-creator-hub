@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.73.0 - 2026-11-29
+
+**Badges now read a pack the way SSE4 does.** The store uses the same table as SSE4 to tell what a
+pack carries, so a pack's badges match what the app says on its card: a game system that carries
+gas mixes is marked Physics too, and observation recipes count as part of a game system. New
+uploads take their title and summary from where SSE4 packs write them, so Sol today's title shows
+without typing it in. A pack holding values from a real catalogue shows **Real data** and **Free
+only** in place of Free, and can be found with the "real data sources" filter.
+
 ## 0.72.1 - 2026-11-27
 
 **A deploy can no longer serve a page whose scripts are gone.** After 0.72.0 went live, signed-out

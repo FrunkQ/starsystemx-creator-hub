@@ -2834,6 +2834,23 @@ kind, and is the only badge that warns. Plain text for now (the owner: "we can b
 later"). Not yet: Real data and Free only need `downloaded_data` (SP3); a price needs paid packs
 on; Update and Yours are the app's. Not the explorer's own achievement badges (`badges.ts`).
 
+### D-104. What a pack carries comes from SSE4's own table; the `about` block read as SSE4 reads it (SP1, SP3)
+
+SSE4 now works a pack's kinds out of its contents from one table (`crates/sse-pack/pack-contents.json`,
+SSE4 PR 797), read by its kernel and its app. The store keeps a copy (`$lib/v4/pack-contents.json`)
+and SSE4's reader (`$lib/v4/packLabel.ts`), and runs SSE4's shared cases
+(`tests/fixtures/v4/pack-kind-cases.json`), so a pack's badges here match the app's card. The table
+changes in SSE4 first and is copied here; this copy is never edited alone. Badges read the stored
+contents slugs through it (four folded slugs map back to their manifest key). One difference from
+0.72: observation recipes (`observe`, `sensors`) now count as game system, not physics, as SSE4
+reads them (they read the physics and never feed it).
+
+The title, summary and credits come from the `about` block as SSE4 reads it: top level first, then
+`provides.other.about` with its older `label` and `text`. So Sol today shows its own title on a new
+upload (finding F3). Already-listed items keep their stored title. A pack's `about.downloaded_data`
+is stored as the `real_data` contents slug (a filter, not a shelf, as the owner ruled) and gives the
+**Real data** and **Free only** badges; Free only takes the place of Free. No database change.
+
 ### D-16. The takedown address is assembled at runtime, never served as text
 
 The owner's instruction was explicit: keep it off the page as scrapable text. It is stored as
