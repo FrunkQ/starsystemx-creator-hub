@@ -20,6 +20,8 @@
 // of the three, so the published campaign still opens at the hash it was saved with.
 // ============================================================================================
 
+import { aboutOf } from './packLabel';
+
 export const CAMPAIGN_SCHEMA = 'sse.campaign-save/1';
 export const PACK_FORMAT = 'sse.pack/1';
 
@@ -137,7 +139,11 @@ function readPack(d: Record<string, unknown>, bytes: Uint8Array): V4Read {
   const allKinds: PackKind[] = onlyTags && !kinds.includes('base-physics') ? [...kinds, 'tag-set'] : kinds;
   const dressing = isObj(other.dressing) ? other.dressing : {};
 
-  const about = isObj(other.about) ? other.about : {};
+  // SP3: the one `about` block, read as SSE4 reads it (top level, then `other.about` with its older
+  // `label` and `text`), so Sol today's title shows untyped (finding F3).
+  const about = aboutOf(d);
+  // Real data is a contains filter, not a shelf (Alex, 27 Nov 11:57 UTC): read from `downloaded_data`.
+  if (about.downloaded_data.length) provides.real_data = about.downloaded_data.length;
   return {
     ok: true,
     bytes,
@@ -254,7 +260,9 @@ export const CONTAINS: Record<string, [string, string]> = {
   memorials: ['memorial', 'memorials'],
   in_memory: ['in memory list', 'in memory lists'],
   files: ['file', 'files'],
-  contents: ['contents list', 'contents lists']
+  contents: ['contents list', 'contents lists'],
+  // SP3: catalogues a pack's values come from (`about.downloaded_data`); never sold.
+  real_data: ['real data source', 'real data sources']
 };
 
 /** A slug nobody has named yet, in words: "-s" added or taken off, so the count still reads right. */
