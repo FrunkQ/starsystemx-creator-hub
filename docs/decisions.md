@@ -2851,6 +2851,17 @@ upload (finding F3). Already-listed items keep their stored title. A pack's `abo
 is stored as the `real_data` contents slug (a filter, not a shelf, as the owner ruled) and gives the
 **Real data** and **Free only** badges; Free only takes the place of Free. No database change.
 
+### D-105. The "this needs" plan is worked out on the store, before anything is fetched (SP4)
+
+Store packs design section 5. `GET /api/v4/resolve` takes a pack's needs (or a campaign's pins) and
+answers with the highest public version of each that fits, followed all the way down, bottom first,
+with fingerprints, sizes, licences, makers and price; what nobody has published is named with a
+reason. Ranges follow Cargo's rules (`$lib/v4/semver.ts`) so the store never picks a version SSE4's
+kernel would refuse. Withdrawn versions are still planned (marked `listed: false`), as they are
+still served; held and removed ones are not. Limits as the design says: 32 packs, 8 levels. The
+planner is pure (`$lib/v4/resolve.ts`) and reads only `v4_items` and `creators`; no database change.
+Price is always `free` until paid packs are switched on.
+
 ### D-16. The takedown address is assembled at runtime, never served as text
 
 The owner's instruction was explicit: keep it off the page as scrapable text. It is stored as

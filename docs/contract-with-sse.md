@@ -260,6 +260,14 @@ Public, no account, CORS open, like the V3 download.
   (C-08)**, so SSE4 can write it onto whatever it places.
 - `GET /api/v4/<slug>/file` returns the file exactly as stored, with `x-sse-sha256` (exposed to
   scripts) and `x-fan-work`. Never cached.
+- `GET /api/v4/resolve?need=<id>@<range>,<id>@<range>` (SP4, D-105) is the "this needs" plan,
+  asked before anything is fetched. Ranges are read as SSE4's kernel reads them (Cargo's rules:
+  `^1.2`, `~1.2`, `=1.2.3`, `>=1.0, <2`, `*`). The answer is `packs` (bottom first, each after the
+  packs it needs: `id, version, slug, sha256, byteSize, licence, maker, price, listed, needs,
+  neededBy, depth, url, metaUrl, fileUrl`; the highest public or withdrawn version that fits),
+  `missing` (`id, range, why, neededBy`, in words), `totalBytes`, `cut` (a limit stopped it) and
+  `limits` (32 packs, 8 levels). A missing need never stops the plan. Cached at the edge for five
+  minutes.
 
 **Opening in SSE4:** the item page links to `https://v4.starsystemx.com/?explorers=<listing URL,
 URL-encoded>` (agreed with the SSE4 test-drive thread, 23 Nov). SSE4 fetches the listing and the
