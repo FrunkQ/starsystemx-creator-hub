@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.74.0 - 2026-11-30
+
+**SSE4 can ask what a pack needs before fetching it.** A new public address,
+`/api/v4/resolve?need=maker.pack@^1`, answers with the version of each needed pack that fits, the
+packs those need in turn, their sizes, licences and makers, and anything nobody has published yet,
+in words. SSE4 will use it for its "this needs" sheet, so adding a ship pack brings its parts pack
+with one press.
+
 ## 0.73.0 - 2026-11-29
 
 **Badges now read a pack the way SSE4 does.** The store uses the same table as SSE4 to tell what a
