@@ -228,7 +228,7 @@
   <h2>Delete your account</h2>
   <p class="muted">
     Your maps and SSE4 packs and campaigns go, your sign-in goes, and any picture nobody else uses is freed from storage. It
-    cannot be undone. Your comments are your call:
+    cannot be undone. The ids of packs you published stay reserved, so nobody else can publish under them. Your comments are your call:
   </p>
   <label><input type="radio" name="comments" value="keep" checked /> Keep them, shown as a former explorer's</label>
   <label><input type="radio" name="comments" value="remove" /> Delete them too</label>

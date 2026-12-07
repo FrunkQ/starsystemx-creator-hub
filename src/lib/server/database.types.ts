@@ -557,6 +557,22 @@ export type V4ItemRow = {
   updated_at: string;
 };
 
+/** Every pack id ever published and who claimed it; `creator_id` null once that account is deleted (0046). */
+export type V4PackIdRow = {
+  pack_id: string;
+  creator_id: string | null;
+  claimed_at: string;
+};
+
+/** Every pack id@version ever published, never deleted (0046). */
+export type V4PackVersionRow = {
+  pack_id: string;
+  pack_version: string;
+  sha256: string;
+  slug: string;
+  published_at: string;
+};
+
 export type V4ReportRow = {
   id: string;
   reporter_id: string;
@@ -616,6 +632,8 @@ export interface Database {
       stripe_events: Table<StripeEventRow>;
       v4_items: Table<V4ItemRow>;
       v4_reports: Table<V4ReportRow, [Rel<'v4_reports_item_id_fkey', 'item_id', 'v4_items', 'id'>]>;
+      v4_pack_ids: Table<V4PackIdRow>;
+      v4_pack_versions: Table<V4PackVersionRow>;
     };
     Views: { [_ in never]: never };
     Functions: {

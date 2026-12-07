@@ -20,9 +20,18 @@
 // of the three, so the published campaign still opens at the hash it was saved with.
 // ============================================================================================
 
+import { Gunzip } from 'fflate';
 import { aboutOf } from './packLabel';
 
-export const CAMPAIGN_SCHEMA = 'sse.campaign-save/1';
+/** The campaign save tags this site reads. /2 (7 Dec 2026): free packs whole, assets, seats, app stamp. */
+export const CAMPAIGN_SCHEMAS = ['sse.campaign-save/1', 'sse.campaign-save/2'] as const;
+export const CAMPAIGN_SCHEMA = CAMPAIGN_SCHEMAS[0];
+/** Events as SSE4 packs them in a file (ui-contract chronicle-pack.ts): base64 frames of id, length, body. */
+export const PACKED_EVENTS = 'sse.events.packed/1';
+/** Events kept only in the browser that made the save: never in a file, so never publishable. */
+export const KEPT_EVENTS = 'sse.events.kept/1';
+/** A pack named, not carried: id, version, SSE4's fingerprint, and where to fetch it (campaign-store.ts). */
+export const KEPT_PACK_FORMAT = 'sse.pack.kept/1';
 export const PACK_FORMAT = 'sse.pack/1';
 
 /** The manifest's own kinds (sse-pack `PackKind`, kebab case). */
@@ -60,7 +69,10 @@ export interface CampaignSummary {
   root: string;
   stateHash: string;
   events: number;
-  stack: { id: string; version: string }[];
+  /** The packs it was made under, bottom to top; `whole` when the file carries the pack itself. */
+  stack: { id: string; version: string; whole: boolean }[];
+  /** The build and generator epoch that wrote it, when the file says (`app`, from /2). */
+  app: { build: string; epoch: string } | null;
 }
 
 export type V4Read =
@@ -85,6 +97,14 @@ export function readV4(bytes: Uint8Array, maxBytes: number): V4Read {
   if (bytes.length > maxBytes) {
     return { ok: false, code: 'too-big', message: `That file is ${Math.ceil(bytes.length / 1e6)} MB; the limit is ${Math.floor(maxBytes / 1e6)} MB.` };
   }
+  // SSE4 downloads campaigns gzipped (6 Dec 2026, `.json.gz`). Unpacked here with a ceiling, so a
+  // small file cannot unpack into something that fills the Worker's memory.
+  if (isGzip(bytes)) {
+    const unpacked = gunzipCapped(bytes, maxBytes);
+    if (unpacked === 'damaged') return { ok: false, code: 'not-json', message: 'That file is gzipped but damaged: it does not unpack.' };
+    if (unpacked === 'too-big') return { ok: false, code: 'too-big', message: `Unpacked, that file is over ${Math.floor(maxBytes / 1e6)} MB, the limit.` };
+    bytes = unpacked;
+  }
   let doc: unknown;
   try {
     doc = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
@@ -93,7 +113,10 @@ export function readV4(bytes: Uint8Array, maxBytes: number): V4Read {
   }
   if (!isObj(doc)) return { ok: false, code: 'not-v4', message: 'That is not a Star System Explorer 4 campaign or pack.' };
   if (doc.format === PACK_FORMAT) return readPack(doc, bytes);
-  if (doc.schema === CAMPAIGN_SCHEMA) return readCampaign(doc);
+  if ((CAMPAIGN_SCHEMAS as readonly unknown[]).includes(doc.schema)) return readCampaign(doc);
+  if (typeof doc.schema === 'string' && doc.schema.startsWith('sse.campaign-save/')) {
+    return { ok: false, code: 'newer', message: `That campaign was saved by a newer Star System Explorer 4 (${str(doc.schema, 40)}) than Explorers can read yet. Nothing was published.` };
+  }
   if ('sseClip' in doc) return { ok: false, code: 'clip', message: 'That is a copied clip, not a file to publish. Save the campaign in SSE4 and upload the save.' };
   if ('bundleFormat' in doc || 'systems' in doc || 'nodes' in doc) {
     return { ok: false, code: 'v3', message: 'That looks like a V3 save. Use the ordinary upload for V3 maps.' };
@@ -156,30 +179,111 @@ function readPack(d: Record<string, unknown>, bytes: Uint8Array): V4Read {
   };
 }
 
+export const isGzip = (b: Uint8Array) => b.length > 2 && b[0] === 0x1f && b[1] === 0x8b;
+
+/** Gunzip, stopping as soon as the output passes `max` bytes. */
+export function gunzipCapped(b: Uint8Array, max: number): Uint8Array | 'too-big' | 'damaged' {
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  let over = false;
+  try {
+    const g = new Gunzip((chunk) => {
+      total += chunk.length;
+      if (total > max) { over = true; throw new Error('too big'); }
+      parts.push(chunk);
+    });
+    g.push(b, true);
+  } catch {
+    return over ? 'too-big' : 'damaged';
+  }
+  if (over) return 'too-big';
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
+const ID_BYTES = 32;
+
+/** How many frames a packed event list really holds, or null when its packing is damaged. */
+export function packedCount(p: Record<string, unknown>): number | null {
+  if (typeof p.base64 !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(p.base64)) return null;
+  let raw: string;
+  try { raw = atob(p.base64); } catch { return null; }
+  let n = 0;
+  for (let at = 0; at < raw.length; n++) {
+    if (at + ID_BYTES + 4 > raw.length) return null;
+    const len = ((raw.charCodeAt(at + 32) << 24) >>> 0) + (raw.charCodeAt(at + 33) << 16) + (raw.charCodeAt(at + 34) << 8) + raw.charCodeAt(at + 35);
+    at += ID_BYTES + 4 + len;
+    if (at > raw.length) return null;
+  }
+  return n;
+}
+
+/** The number of events in an export's list: plain, or packed and checked. A reason in words if neither. */
+function eventCount(events: unknown): number | string {
+  if (Array.isArray(events)) return events.length;
+  if (isObj(events) && events.format === PACKED_EVENTS) {
+    const n = packedCount(events);
+    if (n === null) return 'its packed events are damaged';
+    if (n !== events.count) return `its packed events hold ${n}, not the ${String(events.count)} they say`;
+    return n;
+  }
+  if (isObj(events) && events.format === KEPT_EVENTS) {
+    return 'it is the copy SSE4 keeps inside one browser, which holds no events: use "Download" in SSE4 and upload that file';
+  }
+  return 'it holds no chronicle export';
+}
+
 function readCampaign(d: Record<string, unknown>): V4Read {
   const problems: string[] = [];
   const ex = d.export;
   const root = str(d.root, 120);
-  if (!isObj(ex) || !Array.isArray(ex.events)) problems.push('it holds no chronicle export');
-  else if (ex.root !== d.root) problems.push('its chronicle belongs to another universe than it says');
+  let events = 0;
+  if (!isObj(ex)) problems.push('it holds no chronicle export');
+  else {
+    const n = eventCount(ex.events);
+    if (typeof n === 'string') problems.push(n);
+    else events = n;
+    if (ex.root !== d.root) problems.push('its chronicle belongs to another universe than it says');
+  }
   if (!/^u:/.test(root)) problems.push('it names no universe');
   if (typeof d.state_hash !== 'string' || !d.state_hash) problems.push('its state hash is missing');
   if (!isObj(d.workspace)) problems.push('its workspace is missing');
   if (d.stack !== undefined && (!isObj(d.stack) || !Array.isArray(d.stack.added))) problems.push('its pack stack is not readable');
+  if (d.assets !== undefined && (!isObj(d.assets) || !Array.isArray(d.assets.items))) problems.push('its pictures are not readable');
+
+  const stackDoc = isObj(d.stack) ? d.stack : { added: [], campaign: null };
+  const stack: CampaignSummary['stack'] = [];
+  for (const m of [...((stackDoc.added as unknown[]) ?? []), stackDoc.campaign]) {
+    if (m === null || m === undefined) continue;
+    const id = isObj(m) ? str(m.id) : '';
+    const version = isObj(m) ? str(m.version, 60) : '';
+    if (!isObj(m) || !validPackId(id) || !SEMVER.test(version)) { problems.push('a pack in its stack has no readable id and version'); continue; }
+    if (m.format === KEPT_PACK_FORMAT) {
+      if (m === stackDoc.campaign) { problems.push('its own physics pack is not in the file'); continue; }
+      stack.push({ id, version, whole: false });
+    } else if (m.format === PACK_FORMAT) stack.push({ id, version, whole: true });
+    else problems.push(`the pack ${id} in its stack is neither carried nor named`);
+  }
   if (problems.length) return { ok: false, code: 'bad-campaign', message: 'That campaign save cannot be listed: ' + problems.join('; ') + '.', problems };
 
+  // WHAT NEVER LEAVES THE GM: the campaign record, the undo history, the seat plan (it holds seat
+  // keys), and a logo with no credit. The universe's state hash depends on none of them.
   const exp = ex as Record<string, unknown>;
   const publicExport: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(exp)) if (k !== 'record' && k !== 'record_head') publicExport[k] = v;
   const ws = d.workspace as Record<string, unknown>;
   const workspace: Record<string, unknown> = { ...ws, undo: [], redo: [] };
-  const cleaned = { ...d, export: publicExport, workspace };
-
-  const stackDoc = isObj(d.stack) ? d.stack : { added: [], campaign: null };
-  const stack: { id: string; version: string }[] = [];
-  for (const m of [...(stackDoc.added as unknown[]), stackDoc.campaign]) {
-    if (isObj(m) && typeof m.id === 'string' && typeof m.version === 'string') stack.push({ id: m.id, version: m.version });
+  const { seats: _seats, ...rest } = d;
+  const cleaned: Record<string, unknown> = { ...rest, export: publicExport, workspace };
+  if (isObj(d.assets)) {
+    const items = (d.assets.items as unknown[]).filter((a) => !(isObj(a) && a.kind === 'logo' && !a.credit));
+    cleaned.assets = { ...d.assets, items };
   }
+
+  const app = isObj(d.app) && (typeof d.app.build === 'string' || typeof d.app.epoch === 'string' || typeof d.app.epoch === 'number')
+    ? { build: str(d.app.build, 80), epoch: str(String(d.app.epoch ?? ''), 40) } : null;
 
   return {
     ok: true,
@@ -188,7 +292,7 @@ function readCampaign(d: Record<string, unknown>): V4Read {
       kind: 'campaign',
       title: str(d.title, 120) || 'Untitled campaign',
       summary: null,
-      root, stateHash: d.state_hash as string, events: (exp.events as unknown[]).length, stack
+      root, stateHash: d.state_hash as string, events, stack, app
     }
   };
 }

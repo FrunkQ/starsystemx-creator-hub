@@ -6,7 +6,7 @@ import { json, error } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { PUBLIC_CORS, preflight } from '$lib/server/cors';
 import { loadSite } from '$lib/server/site';
-import { creditChain, isServed } from '$lib/server/v4';
+import { creditChain, isServed, goneVersion, GONE_MESSAGE } from '$lib/server/v4';
 import { shelfOf } from '$lib/v4/read';
 import { fanWorkHeader } from '$lib/fanWork';
 import { v4Badges } from '$lib/itemBadges';
@@ -17,6 +17,11 @@ export const GET: RequestHandler = async ({ platform, params, url, setHeaders })
   const sb = db(env);
   const { data: item } = await sb.from('v4_items').select('*').eq('slug', params.slug).maybeSingle();
   // Withdrawn by its maker is off the shelves but still served here, so campaigns that name it keep working (SP15).
+  if (!item) {
+    // A pack version whose maker deleted their account: reserved for ever, never served again (0046).
+    const gone = await goneVersion(sb, params.slug);
+    if (gone) throw error(410, GONE_MESSAGE(gone));
+  }
   if (!item || !isServed(item.state)) throw error(404, 'not found');
   const { data: maker } = await sb.from('creators').select('handle, display_name').eq('id', item.creator_id).maybeSingle();
   const site = await loadSite(sb, url);
@@ -44,7 +49,10 @@ export const GET: RequestHandler = async ({ platform, params, url, setHeaders })
     byteSize: item.byte_size,
     fanWork: item.fan_setting ? fanWorkHeader(item.fan_setting) : null,
     creator: maker ? { name: maker.display_name ?? maker.handle, handle: maker.handle } : null,
-    source: { site: 'Explorers', title: item.title, url: `${site.url}/v/${item.slug}`, creditChain: creditChain(item, maker, site.url) },
+    // `creditChain` is names, oldest first, as SSE4 reads it (clip.ts `string[]`); the fuller records
+    // are `credits`. Sending the records there showed "[object Object]" in the app (launch review 3.8).
+    source: { site: 'Explorers', title: item.title, url: `${site.url}/v/${item.slug}`, creditChain: creditChain(item, maker, site.url).map((c) => c.name) },
+    credits: creditChain(item, maker, site.url),
     url: `${site.url}/v/${item.slug}`,
     fileUrl: `${site.url}/api/v4/${item.slug}/file`,
     publishedAt: item.created_at

@@ -137,6 +137,8 @@ export interface DeletionReport {
   /**
    * SSE4 items deleted with the account (the v4_items foreign key cascades, 0044). Their files stay
    * in the bucket, and the backup's copies stay too (SP16), so a published pack can be put back.
+   * Their pack ids and versions stay reserved for ever (0046, D-106): `v4_pack_ids.creator_id`
+   * becomes null, and nobody may publish under that id again.
    */
   v4: number;
   /** Assets whose bytes were freed because no other map referenced them. */

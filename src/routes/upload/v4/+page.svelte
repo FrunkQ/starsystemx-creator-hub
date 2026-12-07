@@ -50,14 +50,14 @@
     ondragover={(e) => { e.preventDefault(); dragging = true; }}
     ondragleave={() => (dragging = false)}
     ondrop={(e) => { e.preventDefault(); dragging = false; const f = e.dataTransfer?.files?.[0]; if (f) file = f; }}>
-    <input type="file" accept=".json,application/json"
+    <input type="file" accept=".json,.gz,application/json,application/gzip"
       onchange={(e) => (file = (e.currentTarget as HTMLInputElement).files?.[0] ?? null)} />
     {#if file}
       <strong>{file.name}</strong>
       <span class="hint">{(file.size / 1024).toFixed(0)} KB - click to choose a different one</span>
     {:else}
       <strong>Choose a campaign save or a pack</strong>
-      <span class="hint">or drag it here - a .json from Star System Explorer 4</span>
+      <span class="hint">or drag it here - a campaign (.json.gz) or pack (.json) from Star System Explorer 4</span>
     {/if}
   </label>
 

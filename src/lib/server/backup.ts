@@ -28,7 +28,7 @@ export const KEEP = 8;
 
 export const TABLES = [
   // SSE4 items first: they are the newest, and a published pack exists nowhere else.
-  'v4_items', 'v4_reports',
+  'v4_items', 'v4_reports', 'v4_pack_ids', 'v4_pack_versions',
   'creators', 'creator_identities', 'systems', 'bodies', 'constructs', 'system_assets', 'assets',
   'system_screenshots', 'asset_claims', 'attestations', 'hearts', 'comments', 'reports', 'config',
   'creator_badges', 'entitlements', 'app_tokens', 'upload_events', 'download_events', 'traffic_daily',

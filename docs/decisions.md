@@ -2895,3 +2895,44 @@ campaign is the bigger payload and interacts with `max_bundle_bytes`. Currently 
 Built as **account required** — reports and hearts need one anyway, the daily allowance is
 per-account, and §6.6's best abuse signals are behavioural and need an identity to attach to. Easy
 to relax; hard to add later. Flagging it because §9.4 lists it as open.
+
+### D-106. A published pack id, and every version of it, is reserved for ever (migration 0046)
+
+Launch review of 7 Dec 2026, section 3.8 and question 6; the owner: "yes to your recs". Before
+this, `v4_items.creator_id` cascaded on account deletion and the "who owns this id" and "is this
+version taken" checks read only rows that still existed, so after a maker deleted their account a
+stranger could publish the same `id@version` with different bytes and every campaign naming it
+would fetch the stranger's file.
+
+**The rule lives in the database.** `v4_pack_ids` (id, claimer, null once that account is gone)
+and `v4_pack_versions` (id, version, file hash, slug) are never deleted. A trigger on `v4_items`
+fills both on every pack insert and refuses the insert (SX001 id belongs to someone else or to a
+deleted account, SX002 version published before); another refuses changing a published pack's
+id, version, kind or hash (SX003). `packRefusal` says the same in words first, and falls back to
+the old live-row check until 0046 has run, so the code is safe to deploy either side of it.
+
+**The account and its items still go.** Only the id, versions, hashes and slugs are kept: nothing
+personal. The item and file addresses of a gone version answer 410 with the reason. The terms and
+the delete-account panel say so. `sse.` ids are the app's own: only an admin publishes them
+(official packs are the owner's to upload).
+
+Not covered: ids freed by accounts deleted before 0046 ran are not recoverable (the rows are gone);
+the backfill reserves what still exists.
+
+### D-107. The store reads the campaign file SSE4 downloads now (gzip, packed events, /2)
+
+Since 6 Dec SSE4 downloads campaigns gzipped, with events packed (`sse.events.packed/1`) and packs
+named by `sse.pack.kept/1` stubs; the store could read none of it. `readV4` now gunzips (with a
+ceiling at the upload limit, so a small file cannot unpack into memory trouble), counts packed
+events by walking their frames and refuses damaged packing or a count that does not match, and
+refuses the browser-only `sse.events.kept/1` copy in words. It reads `sse.campaign-save/1` and
+`/2` (agreed with the campaign file's owner thread, 7 Dec: free packs whole, `assets`, `seats`,
+`app`), and says "newer than Explorers can read" for any later tag.
+
+**What never leaves the GM** on publish: `export.record` and `record_head`, undo and redo, `seats`
+(seat keys), and logo assets with no credit.
+
+**A campaign's packs must travel or be findable.** A stub must name a pack version Explorers serves,
+or the upload is refused with the list to publish first; a stub's `from` is rewritten to this
+site's own `/api/v4/<slug>`, dropping whatever link the uploader's file held. The stored file is
+the cleaned JSON, unzipped, as before.
