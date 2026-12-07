@@ -5,7 +5,7 @@ import { db } from '$lib/server/db';
 import { isStaff, whyNotContributing } from '$lib/server/auth';
 import { loadSite } from '$lib/server/site';
 import { shelfOf, SHELVES } from '$lib/v4/read';
-import { editV4Listing, setOwnShelf, isServed, TITLE_MAX, SUMMARY_MAX } from '$lib/server/v4';
+import { editV4Listing, setOwnShelf, isServed, goneVersion, GONE_MESSAGE, TITLE_MAX, SUMMARY_MAX } from '$lib/server/v4';
 import { cleanSetting } from '$lib/fanWork';
 
 export const load: PageServerLoad = async ({ platform, params, locals, url }) => {
@@ -15,6 +15,10 @@ export const load: PageServerLoad = async ({ platform, params, locals, url }) =>
   const { data: item } = await sb.from('v4_items').select('*').eq('slug', params.slug).maybeSingle();
   const staff = isStaff(locals.viewer);
   const mine = !!item && locals.viewer?.id === item.creator_id;
+  if (!item) {
+    const gone = await goneVersion(sb, params.slug);
+    if (gone) throw error(410, GONE_MESSAGE(gone));
+  }
   if (!item || (!isServed(item.state) && !staff && !mine)) throw error(404, 'Not found');
 
   const { data: maker } = await sb.from('creators').select('handle, display_name').eq('id', item.creator_id).maybeSingle();

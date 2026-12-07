@@ -5,7 +5,8 @@
 import type { Db, V4ItemRow } from './database.types';
 import type { HubEnv } from './db';
 import type { Viewer } from './auth';
-import { readV4, type PackSummary, type CampaignSummary } from '$lib/v4/read';
+import { readV4, KEPT_PACK_FORMAT, type PackSummary, type CampaignSummary } from '$lib/v4/read';
+import { isAdmin } from './auth';
 import { sha256Hex } from '$lib/bundle/hash';
 import * as audit from './audit';
 
@@ -37,28 +38,26 @@ export type PublishResult =
 
 export async function publishV4(
   env: HubEnv, sb: Db, viewer: Viewer, bytes: Uint8Array,
-  opts: { maxBytes: number; fanSetting: string | null; attestationVersion: number; title?: string | null; summary?: string | null }
+  opts: { maxBytes: number; fanSetting: string | null; attestationVersion: number; title?: string | null; summary?: string | null; siteUrl: string }
 ): Promise<PublishResult> {
   const read = readV4(bytes, opts.maxBytes);
   if (!read.ok) return { ok: false, status: 400, code: read.code, message: read.message, problems: read.problems };
   const item = read.item;
 
   if (item.kind === 'pack') {
-    // ONE OWNER PER PACK ID: whoever published it first. Anyone else's file with that id is a
-    // different pack wearing the same name, and SSE4 would stack it as if it were the same.
-    const { data: same } = await sb.from('v4_items').select('creator_id, pack_version')
-      .eq('kind', 'pack').eq('pack_id', item.packId);
-    if ((same ?? []).some((r) => r.creator_id !== viewer.id)) {
-      return { ok: false, status: 409, code: 'pack-id-taken', message: `The pack id "${item.packId}" is already published by someone else. Give your pack its own id.` };
-    }
-    if ((same ?? []).some((r) => r.pack_version === item.version)) {
-      return { ok: false, status: 409, code: 'version-exists', message: `Version ${item.version} of "${item.packId}" is already published. A published version never changes: raise the version number and upload again.` };
-    }
+    const refusal = await packRefusal(sb, viewer, item.packId, item.version);
+    if (refusal) return refusal;
+  }
+  let fileBytes = read.bytes;
+  if (item.kind === 'campaign') {
+    const linked = await linkCampaignPacks(sb, env.HUB_BUNDLES, read.bytes, item, opts.siteUrl);
+    if (!linked.ok) return linked;
+    fileBytes = linked.bytes;
   }
 
-  const sha256 = await sha256Hex(read.bytes);
+  const sha256 = await sha256Hex(fileBytes);
   if (!(await env.HUB_BUNDLES.head(v4Key(sha256)))) {
-    await env.HUB_BUNDLES.put(v4Key(sha256), read.bytes as unknown as ArrayBuffer, {
+    await env.HUB_BUNDLES.put(v4Key(sha256), fileBytes as unknown as ArrayBuffer, {
       httpMetadata: { contentType: 'application/json' }, sha256
     });
   }
@@ -67,7 +66,7 @@ export async function publishV4(
   const title = (opts.title ?? '').trim().slice(0, 120) || item.title;
   const summary = (opts.summary ?? '').trim().slice(0, 400) || item.summary;
   const base = {
-    id: crypto.randomUUID(), creator_id: viewer.id, title, summary, sha256, byte_size: read.bytes.length,
+    id: crypto.randomUUID(), creator_id: viewer.id, title, summary, sha256, byte_size: fileBytes.length,
     fan_setting: opts.fanSetting, state: 'public' as const, attestation_text_version: opts.attestationVersion,
     attested_at: now, created_at: now, updated_at: now
   };
@@ -77,16 +76,132 @@ export async function publishV4(
 
   const { error } = await sb.from('v4_items').insert(row);
   if (error) {
-    // 23505: the unique pack version, taken between the check above and this insert.
-    if (error.code === '23505') return { ok: false, status: 409, code: 'version-exists', message: 'That version was published a moment ago. Raise the version number and upload again.' };
+    // 23505: the unique pack version, taken between the check above and this insert. SX001 and
+    // SX002: the database's own reservation (0046) refused it, whatever the check above saw.
+    if (error.code === '23505' || error.code === 'SX002') return { ok: false, status: 409, code: 'version-exists', message: 'That version of this pack was published before. A published version never changes: raise the version number and upload again.' };
+    if (error.code === 'SX001') return { ok: false, status: 409, code: 'pack-id-taken', message: ID_TAKEN(item.kind === 'pack' ? item.packId : '') };
     throw new Error('v4 insert failed: ' + error.message);
   }
   // Counts against the daily allowance like any upload (gates.ts reads upload_events).
   await sb.from('upload_events').insert({
     id: crypto.randomUUID(), creator_id: viewer.id, system_id: null, novel_hashes: 0, total_hashes: 0,
-    bytes: read.bytes.length, is_update: false, flagged: false, outcome: 'ok', reason: 'v4-' + item.kind
+    bytes: fileBytes.length, is_update: false, flagged: false, outcome: 'ok', reason: 'v4-' + item.kind
   } as never);
   return { ok: true, slug: row.slug, kind: item.kind, sha256 };
+}
+
+
+const ID_TAKEN = (id: string) => `The pack id "${id}" belongs to another explorer, or to an account that has been deleted. A pack id is reserved for ever once it is published, so campaigns that name it always get the same pack. Give your pack its own id.`;
+
+/** PostgREST's answers for a table the database does not have yet (before migration 0046 runs). */
+const NO_TABLE = new Set(['PGRST205', '42P01']);
+
+/**
+ * WHO MAY PUBLISH THIS PACK VERSION (D-106, launch review 3.8). A pack id belongs to whoever first
+ * published it, for ever: when that account is deleted the id stays reserved and nobody may use it
+ * again, and a version number once published is never reused, even if its row is gone. The
+ * database enforces the same rule itself (0046's trigger); this check is here to say it in words
+ * before the file is stored. Until 0046 has run, it falls back to the old check on live rows.
+ *
+ * `sse.` is the app's own namespace: only the owner publishes under it (official packs). `local.` is
+ * never published.
+ */
+export async function packRefusal(sb: Db, viewer: Viewer, packId: string, version: string): Promise<Extract<PublishResult, { ok: false }> | null> {
+  // `local.` names a pack not yet published (pack contract, settings door thread, 7 Dec): SSE4
+  // renames it to the maker's own id on first publish, so a `local.` file here is a mistake.
+  if (/^local\./.test(packId)) {
+    return { ok: false, status: 409, code: 'pack-id-reserved', message: `"${packId}" is a name for a pack that has not been published yet. Give it your own id, like "yourname.${packId.slice(6) || 'pack'}", and upload again.` };
+  }
+  if (/^sse\./.test(packId) && !isAdmin(viewer)) {
+    return { ok: false, status: 409, code: 'pack-id-reserved', message: `Pack ids starting "sse." are Star System Explorer's own, for the official packs. Give your pack an id of your own, like "yourname.${packId.slice(4) || 'pack'}".` };
+  }
+  const versionTaken = { ok: false as const, status: 409, code: 'version-exists', message: `Version ${version} of "${packId}" is already published. A published version never changes: raise the version number and upload again.` };
+  const { data: claim, error } = await sb.from('v4_pack_ids').select('creator_id').eq('pack_id', packId).maybeSingle();
+  if (error && !NO_TABLE.has(error.code ?? '')) throw new Error('could not read the pack ids: ' + error.message);
+  if (!error) {
+    if (claim && claim.creator_id !== viewer.id) return { ok: false, status: 409, code: 'pack-id-taken', message: ID_TAKEN(packId) };
+    const { data: ver } = await sb.from('v4_pack_versions').select('pack_version').eq('pack_id', packId).eq('pack_version', version).maybeSingle();
+    if (ver) return versionTaken;
+    return null;
+  }
+  // Before 0046: the old check, on rows that still exist.
+  const { data: same } = await sb.from('v4_items').select('creator_id, pack_version').eq('kind', 'pack').eq('pack_id', packId);
+  if ((same ?? []).some((r) => r.creator_id !== viewer.id)) return { ok: false, status: 409, code: 'pack-id-taken', message: ID_TAKEN(packId) };
+  if ((same ?? []).some((r) => r.pack_version === version)) return versionTaken;
+  return null;
+}
+
+/**
+ * A reserved pack version whose maker has deleted their account: its slug, so the item and file
+ * addresses can answer 410 Gone with a reason instead of a bare 404. Null when there is none, or
+ * before 0046 has run.
+ */
+export async function goneVersion(sb: Db, slug: string): Promise<{ pack_id: string; pack_version: string } | null> {
+  const { data, error } = await sb.from('v4_pack_versions').select('pack_id, pack_version').eq('slug', slug).maybeSingle();
+  if (error || !data) return null;
+  const { data: live } = await sb.from('v4_items').select('id').eq('slug', slug).maybeSingle();
+  return live ? null : data;
+}
+
+export const GONE_MESSAGE = (v: { pack_id: string; pack_version: string }) =>
+  `${v.pack_id} ${v.pack_version} is no longer here: its maker deleted their account. The pack id stays reserved, so no other file can ever be served under this name.`;
+
+/** Where the bytes of a published V4 file can be read back (the bundles bucket). */
+export interface V4Files { get(key: string): Promise<{ text(): Promise<string> } | null> }
+
+/**
+ * A PUBLISHED CAMPAIGN CARRIES PINS; ITS PACKS MUST BE FINDABLE (store packs design, accepted 27 Nov:
+ * "saved file carries packs but shared one carries pins"; launch review 3.8 and question 5).
+ *
+ *   - A pack the file names only by a stub must be a version Explorers serves, or nobody else could
+ *     open the campaign: the upload is refused, with the list to publish first. The stub's `from`
+ *     becomes this site's own address for that version; whatever link the uploader's file held is
+ *     dropped, because it could point anywhere.
+ *   - A pack the file carries whole, which Explorers serves under the same id and version with the
+ *     same content, becomes a pin to it, fingerprinted the way SSE4 fingerprints a kept pack
+ *     (SHA-256 of its JSON text as JSON.stringify writes it), so SSE4 fetches and checks it on open.
+ *   - A whole pack under a published id and version but with different content is refused: two
+ *     different packs must not share one name.
+ *   - A whole pack nobody has published stays whole.
+ */
+export async function linkCampaignPacks(sb: Db, files: V4Files, bytes: Uint8Array, item: CampaignSummary, siteUrl: string):
+  Promise<{ ok: true; bytes: Uint8Array } | Extract<PublishResult, { ok: false }>> {
+  if (!item.stack.length) return { ok: true, bytes };
+  const doc = JSON.parse(new TextDecoder().decode(bytes)) as { stack: { added: Record<string, unknown>[]; campaign?: unknown } };
+  const missing: string[] = [];
+  const clashing: string[] = [];
+  const served = async (id: string, version: string) => {
+    const { data } = await sb.from('v4_items').select('slug, state, kind, sha256').eq('slug', packSlug(id, version)).maybeSingle();
+    return data && data.kind === 'pack' && isServed(data.state) ? data : null;
+  };
+  const out: Record<string, unknown>[] = [];
+  for (const e of doc.stack.added) {
+    const id = String(e.id), version = String(e.version);
+    const row = await served(id, version);
+    const link = row ? `${siteUrl}/api/v4/${row.slug}` : null;
+    if (e.format === KEPT_PACK_FORMAT) {
+      const { from: _drop, ...rest } = e;
+      if (!link) missing.push(`${id} ${version}`);
+      out.push(link ? { ...rest, from: link } : rest);
+      continue;
+    }
+    if (!row || !link) { out.push(e); continue; }
+    const stored = await files.get(v4Key(row.sha256));
+    let published: string | null = null;
+    try { published = stored ? JSON.stringify(JSON.parse(await stored.text())) : null; } catch { published = null; }
+    const carried = JSON.stringify(e);
+    if (published === null) { out.push(e); continue; }
+    if (published !== carried) { clashing.push(`${id} ${version}`); continue; }
+    out.push({ format: KEPT_PACK_FORMAT, id, version, sha256: await sha256Hex(new TextEncoder().encode(carried)), from: link });
+  }
+  if (missing.length) {
+    return { ok: false, status: 400, code: 'packs-not-carried', message: `This campaign uses ${missing.length === 1 ? 'a pack' : 'packs'} it does not carry and that ${missing.length === 1 ? 'is' : 'are'} not on Explorers: ${missing.join(', ')}. Nobody else could open it. Publish ${missing.length === 1 ? 'that pack' : 'those packs'} first, or download the campaign again from a newer SSE4, which puts free packs in the file.`, problems: missing };
+  }
+  if (clashing.length) {
+    return { ok: false, status: 409, code: 'pack-differs', message: `This campaign carries ${clashing.join(', ')}, but not the one published on Explorers under that name and version: the contents differ. Two different packs cannot share a name. Give the changed pack a new version (or its own id) in SSE4 and download the campaign again.`, problems: clashing };
+  }
+  doc.stack.added = out;
+  return { ok: true, bytes: new TextEncoder().encode(JSON.stringify(doc)) };
 }
 
 type Base = Omit<V4ItemRow, 'slug' | 'kind' | 'pack_id' | 'pack_version' | 'pack_kinds' | 'fictional' | 'licence' | 'kernel_range' |
@@ -101,7 +216,7 @@ function packRow(p: PackSummary, base: Base, slug: string): V4ItemRow {
 function campaignRow(c: CampaignSummary, base: Base, slug: string): V4ItemRow {
   return { ...base, slug, kind: 'campaign', pack_id: null, pack_version: null, pack_kinds: [], fictional: false, licence: null,
     kernel_range: null, requires: [], provides: {}, universe_root: c.root, state_hash: c.stateHash, event_count: c.events,
-    stack: c.stack, hold_note: null, download_count: 0 };
+    stack: c.stack.map(({ id, version }) => ({ id, version })), hold_note: null, download_count: 0 };
 }
 
 /**

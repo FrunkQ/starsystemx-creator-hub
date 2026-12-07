@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.75.0 - 2026-12-07
+
+**A pack's name can never be taken over.** Once a Star System Explorer 4 pack is published, its id
+and every version number stay reserved for ever, even if its maker deletes their account, so nobody
+can publish a different file under the same name and have other people's campaigns load it. The
+account, the files and the listings still go; anyone asking for the pack is told its maker deleted
+their account. The terms say so. Pack ids starting `sse.` are kept for the official packs. This
+needs database change 0046; until it runs the hub behaves as before.
+
+**Campaigns saved by today's SSE4 can be published.** The hub now reads the zipped `.json.gz` files
+SSE4 downloads, with their packed events, and the next file version SSE4 is about to write. Seat
+keys, the GM's record and undo history are taken out before anything is stored. A campaign that
+names a pack it does not carry must use one that is on Explorers, or the hub says which pack to
+publish first, because nobody else could open it.
+
 ## 0.74.0 - 2026-11-30
 
 **SSE4 can ask what a pack needs before fetching it.** A new public address,

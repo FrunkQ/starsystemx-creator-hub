@@ -109,6 +109,13 @@
     deleted are on their machines and beyond anyone's reach. Sharing between maps is something people
     do by hand here — we do not track it and we are not going to chase it.
   </p>
+  <p>
+    One thing is kept, and it is not about you: the <em>name</em> of any Star System Explorer 4 pack
+    you published. Its pack id, its version numbers and the fingerprints of its files stay reserved
+    for ever, so nobody else can ever publish a different file under the same name and have other
+    people's campaigns load it as if it were yours. The files, their listings and your account still
+    go; anyone who asks for the pack is told its maker deleted their account.
+  </p>
 
   <h2 id="takedown">Copyright owners: tell us</h2>
   <p>

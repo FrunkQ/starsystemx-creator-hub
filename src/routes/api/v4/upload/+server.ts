@@ -12,8 +12,9 @@ import { gatesForTier } from '$lib/server/entitlements';
 import { publishV4 } from '$lib/server/v4';
 import { ATTESTATION_TEXT_VERSION } from '$lib/attestation';
 import { cleanSetting } from '$lib/fanWork';
+import { loadSite } from '$lib/server/site';
 
-export const POST: RequestHandler = async ({ request, platform, locals }) => {
+export const POST: RequestHandler = async ({ request, platform, locals, url }) => {
   const env = platform?.env;
   if (!env) throw error(500, 'not configured');
   const viewer = locals.viewer;
@@ -38,7 +39,8 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
     fanSetting: cleanSetting(form.get('fanSetting')),
     attestationVersion: ATTESTATION_TEXT_VERSION,
     title: form.get('title') as string | null,
-    summary: form.get('summary') as string | null
+    summary: form.get('summary') as string | null,
+    siteUrl: (await loadSite(sb, url)).url
   });
   if (!result.ok) {
     const { status, ...body } = result;
