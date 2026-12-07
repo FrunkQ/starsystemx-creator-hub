@@ -2914,7 +2914,8 @@ the old live-row check until 0046 has run, so the code is safe to deploy either 
 **The account and its items still go.** Only the id, versions, hashes and slugs are kept: nothing
 personal. The item and file addresses of a gone version answer 410 with the reason. The terms and
 the delete-account panel say so. `sse.` ids are the app's own: only an admin publishes them
-(official packs are the owner's to upload).
+(official packs are the owner's to upload); `local.` ids are refused from everyone (an unpublished
+pack's name, renamed on publish; pack contract from the settings door thread, 7 Dec).
 
 Not covered: ids freed by accounts deleted before 0046 ran are not recoverable (the rows are gone);
 the backfill reserves what still exists.

@@ -79,6 +79,7 @@ describe('a pack id is reserved for ever (D-106)', () => {
     const sb = fakeDb({ v4_items: [], v4_pack_ids: [], v4_pack_versions: [] });
     expect(await packRefusal(sb, eve, 'sse.base-physics', '9.0.0')).toMatchObject({ code: 'pack-id-reserved' });
     expect(await packRefusal(sb, alex, 'sse.sol-today', '0.2.0')).toBeNull();
+    expect(await packRefusal(sb, alex, 'local.my-ships', '1.0.0')).toMatchObject({ code: 'pack-id-reserved' });
   });
 
   it('says a gone version is gone, and only when its row is really gone', async () => {
