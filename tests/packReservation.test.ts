@@ -80,6 +80,7 @@ describe('a pack id is reserved for ever (D-106)', () => {
     expect(await packRefusal(sb, eve, 'sse.base-physics', '9.0.0')).toMatchObject({ code: 'pack-id-reserved' });
     expect(await packRefusal(sb, alex, 'sse.sol-today', '0.2.0')).toBeNull();
     expect(await packRefusal(sb, alex, 'local.my-ships', '1.0.0')).toMatchObject({ code: 'pack-id-reserved' });
+    expect(await packRefusal(sb, alex, 'campaign.kestrel-drives', '1.0.0')).toMatchObject({ code: 'pack-id-reserved' });
   });
 
   it('says a gone version is gone, and only when its row is really gone', async () => {
@@ -169,6 +170,24 @@ describe('the campaign file SSE4 downloads now (D-107)', () => {
     expect(stored).not.toContain('SECRET-SEAT-KEY');
     expect(JSON.parse(stored).assets.items.map((a: { id: string }) => a.id)).toEqual(['p1', 'l2']);
     expect(readV4(gzipSync(JSON.stringify({ ...doc, schema: 'sse.campaign-save/3' })), MAX)).toMatchObject({ ok: false, code: 'newer' });
+  });
+
+  it('keeps the GM record only when the GM chose to publish it (record_public: true)', () => {
+    const doc = plainOf(packedV1);
+    const kept = readV4(gzipSync(JSON.stringify({ ...doc, schema: 'sse.campaign-save/2', record_public: true })), MAX);
+    expect(kept.ok).toBe(true);
+    if (!kept.ok || kept.item.kind !== 'campaign') return;
+    expect(kept.item.gmNotes).toBe(true);
+    const out = JSON.parse(new TextDecoder().decode(kept.bytes));
+    expect(out.export.record.format).toBe('sse.events.packed/1');
+    expect(out.export.record_head).toBe('ff');
+    expect(out.workspace.undo).toEqual([]);
+    for (const not of ['true', 1, 'yes', {}]) {
+      const r = readV4(gzipSync(JSON.stringify({ ...doc, record_public: not })), MAX);
+      if (!r.ok || r.item.kind !== 'campaign') throw new Error('read');
+      expect(r.item.gmNotes).toBe(false);
+      expect(JSON.parse(new TextDecoder().decode(r.bytes)).export.record).toBeUndefined();
+    }
   });
 
   it('refuses a stack entry that is neither a pack nor a stub, or has no readable id', () => {

@@ -96,6 +96,7 @@
     <dt>Universe</dt><dd class="mono">{it.universe_root}</dd>
     <dt>Events</dt><dd>{it.event_count}</dd>
     <dt>State hash</dt><dd class="mono">{it.state_hash}</dd>
+    {#if it.provides?.gm_notes}<dt>GM notes</dt><dd><strong>Included.</strong> Its maker published the GM's notes with it, for whoever runs it. Players: open it only if you don't mind spoilers.</dd>{/if}
     <dt>Made with</dt><dd>{#if it.stack.length}{#each it.stack as p, i (p.id)}<span class="mono">{p.id} {p.version}</span>{i < it.stack.length - 1 ? ', ' : ''}{/each}{:else}the built-in packs only{/if}</dd>
   {/if}
   <dt>File</dt><dd class="mono">{(it.byte_size / 1024).toFixed(0)} KB · SHA-256 {it.sha256}</dd>

@@ -73,6 +73,8 @@ export interface CampaignSummary {
   stack: { id: string; version: string; whole: boolean }[];
   /** The build and generator epoch that wrote it, when the file says (`app`, from /2). */
   app: { build: string; epoch: string } | null;
+  /** The GM chose to publish their notes with it (`record_public: true`, Alex 8 Dec): the record is kept. */
+  gmNotes: boolean;
 }
 
 export type V4Read =
@@ -268,11 +270,15 @@ function readCampaign(d: Record<string, unknown>): V4Read {
   }
   if (problems.length) return { ok: false, code: 'bad-campaign', message: 'That campaign save cannot be listed: ' + problems.join('; ') + '.', problems };
 
-  // WHAT NEVER LEAVES THE GM: the campaign record, the undo history, the seat plan (it holds seat
-  // keys), and a logo with no credit. The universe's state hash depends on none of them.
+  // WHAT NEVER LEAVES THE GM: the undo history, the seat plan (it holds seat keys), and a logo with
+  // no credit. The campaign record (GM notes, kept values, actors) goes too, unless the GM chose to
+  // publish it: `record_public: true` (GM notes by choice, Alex 8 Dec 2026; an example or a sold
+  // adventure carries its notes for the next GM, and SSE4 still never shows them to players). Only
+  // the literal `true` counts. The universe's state hash depends on none of these.
+  const gmNotes = d.record_public === true;
   const exp = ex as Record<string, unknown>;
   const publicExport: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(exp)) if (k !== 'record' && k !== 'record_head') publicExport[k] = v;
+  for (const [k, v] of Object.entries(exp)) if (gmNotes || (k !== 'record' && k !== 'record_head')) publicExport[k] = v;
   const ws = d.workspace as Record<string, unknown>;
   const workspace: Record<string, unknown> = { ...ws, undo: [], redo: [] };
   const { seats: _seats, ...rest } = d;
@@ -292,7 +298,7 @@ function readCampaign(d: Record<string, unknown>): V4Read {
       kind: 'campaign',
       title: str(d.title, 120) || 'Untitled campaign',
       summary: null,
-      root, stateHash: d.state_hash as string, events, stack, app
+      root, stateHash: d.state_hash as string, events, stack, app, gmNotes
     }
   };
 }
@@ -366,7 +372,9 @@ export const CONTAINS: Record<string, [string, string]> = {
   files: ['file', 'files'],
   contents: ['contents list', 'contents lists'],
   // SP3: catalogues a pack's values come from (`about.downloaded_data`); never sold.
-  real_data: ['real data source', 'real data sources']
+  real_data: ['real data source', 'real data sources'],
+  // A campaign published with its GM's notes (`record_public`): said on the listing, so a player knows.
+  gm_notes: ['set of GM notes', 'sets of GM notes']
 };
 
 /** A slug nobody has named yet, in words: "-s" added or taken off, so the count still reads right. */

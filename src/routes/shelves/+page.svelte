@@ -58,7 +58,7 @@
     <strong>{c.title}</strong>
     {#if c.summary}<span class="sum">{c.summary}</span>{/if}
     <span class="meta">
-      {#if c.kind === 'pack'}{c.pack_id} {c.pack_version}{#if providesLine(c.provides)}{' · '}{providesLine(c.provides)}{/if}{:else}{c.event_count} events{/if}
+      {#if c.kind === 'pack'}{c.pack_id} {c.pack_version}{#if providesLine(c.provides)}{' · '}{providesLine(c.provides)}{/if}{:else}{c.event_count} events{#if c.provides?.gm_notes} · GM notes included{/if}{/if}
     </span>
     <span class="meta">{c.creator ?? 'unknown'} · {c.download_count} downloads</span>
     {#if c.fan_setting}<span class="fan">{FAN_WORK_BADGE}: {c.fan_setting}</span>{/if}

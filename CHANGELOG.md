@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.75.1 - 2026-12-08
+
+**A campaign can be published with its GM's notes, when the GM chooses.** SSE4 is getting an
+"include GM notes" choice for examples and ready-made adventures. A campaign file that says so keeps
+its notes on Explorers, and its page and shelf card say "GM notes included", so players know it
+holds spoilers. Without that choice the notes are taken out, as before. Pack ids starting
+`campaign.` are refused, like `local.`: SSE4 uses both for packs that are not published.
+
 ## 0.75.0 - 2026-12-07
 
 **A pack's name can never be taken over.** Once a Star System Explorer 4 pack is published, its id
