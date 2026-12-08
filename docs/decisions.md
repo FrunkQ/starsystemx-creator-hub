@@ -2937,3 +2937,17 @@ refuses the browser-only `sse.events.kept/1` copy in words. It reads `sse.campai
 or the upload is refused with the list to publish first; a stub's `from` is rewritten to this
 site's own `/api/v4/<slug>`, dropping whatever link the uploader's file held. The stored file is
 the cleaned JSON, unzipped, as before.
+
+### D-108. A campaign carries its GM's notes only when the GM chose it (`record_public`)
+
+The owner, 8 Dec 2026, "Yes to all recs" (V3 importer thread): a published or downloaded campaign
+may carry its GM notes by an explicit "include GM notes" choice in SSE4; players still never see
+them. The campaign file marks it with top-level `record_public: true` (agreed with the campaign
+file's owner thread). `readV4` keeps `export.record` and `record_head` only for the literal `true`;
+anything else strips them as before. Seats, undo and redo, and uncredited logos go either way. The
+listing says so: `provides.gm_notes` on the row, "GM notes: Included" on the item page and "GM notes
+included" on the shelf card, so a player knows it holds spoilers. No migration (it rides in the
+existing `provides` column).
+
+`campaign.` pack ids are refused from everyone, like `local.` (pack contract, settings door thread:
+packs the app's editors and agents make inside a campaign).

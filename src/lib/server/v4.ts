@@ -103,14 +103,14 @@ const NO_TABLE = new Set(['PGRST205', '42P01']);
  * database enforces the same rule itself (0046's trigger); this check is here to say it in words
  * before the file is stored. Until 0046 has run, it falls back to the old check on live rows.
  *
- * `sse.` is the app's own namespace: only the owner publishes under it (official packs). `local.` is
- * never published.
+ * `sse.` is the app's own namespace: only the owner publishes under it (official packs). `local.` and
+ * `campaign.` (the app's own unpublished and campaign-made packs) are never published.
  */
 export async function packRefusal(sb: Db, viewer: Viewer, packId: string, version: string): Promise<Extract<PublishResult, { ok: false }> | null> {
   // `local.` names a pack not yet published (pack contract, settings door thread, 7 Dec): SSE4
   // renames it to the maker's own id on first publish, so a `local.` file here is a mistake.
-  if (/^local\./.test(packId)) {
-    return { ok: false, status: 409, code: 'pack-id-reserved', message: `"${packId}" is a name for a pack that has not been published yet. Give it your own id, like "yourname.${packId.slice(6) || 'pack'}", and upload again.` };
+  if (/^(local|campaign)\./.test(packId)) {
+    return { ok: false, status: 409, code: 'pack-id-reserved', message: `"${packId}" is a name SSE4 gives a pack that is not published (its own or one made in a campaign). Give it your own id, like "yourname.${packId.split('.').slice(1).join('.') || 'pack'}", and upload again.` };
   }
   if (/^sse\./.test(packId) && !isAdmin(viewer)) {
     return { ok: false, status: 409, code: 'pack-id-reserved', message: `Pack ids starting "sse." are Star System Explorer's own, for the official packs. Give your pack an id of your own, like "yourname.${packId.slice(4) || 'pack'}".` };
@@ -215,7 +215,7 @@ function packRow(p: PackSummary, base: Base, slug: string): V4ItemRow {
 
 function campaignRow(c: CampaignSummary, base: Base, slug: string): V4ItemRow {
   return { ...base, slug, kind: 'campaign', pack_id: null, pack_version: null, pack_kinds: [], fictional: false, licence: null,
-    kernel_range: null, requires: [], provides: {}, universe_root: c.root, state_hash: c.stateHash, event_count: c.events,
+    kernel_range: null, requires: [], provides: c.gmNotes ? { gm_notes: 1 } : {}, universe_root: c.root, state_hash: c.stateHash, event_count: c.events,
     stack: c.stack.map(({ id, version }) => ({ id, version })), hold_note: null, download_count: 0 };
 }
 
