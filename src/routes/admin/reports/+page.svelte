@@ -14,6 +14,29 @@
 {#if form?.done}<div class="panel notice"><p>{form.done}</p></div>{/if}
 {#if form?.message}<div class="panel notice bad"><p>{form.message}</p></div>{/if}
 
+{#if data.removals.length}
+  <h2>Asked for removal by their makers</h2>
+  <p class="lede">Removing is the owner's alone. Removed is a state: nothing is deleted, and the pack ids and versions stay reserved.</p>
+  <table>
+    <thead><tr><th>When</th><th>What</th><th>Why</th><th></th></tr></thead>
+    <tbody>
+      {#each data.removals as r (r.id)}
+        <tr>
+          <td class="when">{r.created_at?.slice(0, 10)}</td>
+          <td>{#if r.listing}<a href="/l/{r.listing.slug}">{r.listing.title}</a>{#if r.item} <span class="muted">only {r.item.pack_version ?? `revision ${r.item.revision ?? 1}`}</span>{:else} <span class="muted">whole listing</span>{/if}{:else}<span class="muted">a listing that is gone</span>{/if}</td>
+          <td class="detail">{r.reason}</td>
+          <td>
+            {#if data.owner}
+              <form method="POST" action="?/removeAsked"><input type="hidden" name="id" value={r.id} /><input name="note" placeholder="note for the log" maxlength="500" /><button type="submit">Remove</button></form>
+              <form method="POST" action="?/declineAsked"><input type="hidden" name="id" value={r.id} /><button type="submit">Decline</button></form>
+            {:else}<span class="muted">for the owner</span>{/if}
+          </td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+{/if}
+
 {#if data.v4reports.length}
   <h2>SSE4 packs and campaigns</h2>
   <p class="lede">Settled on the item's own page: hold, restore, or close the reports with no action.</p>

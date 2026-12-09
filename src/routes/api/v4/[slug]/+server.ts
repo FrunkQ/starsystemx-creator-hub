@@ -10,6 +10,7 @@ import { creditChain, isServed, goneVersion, GONE_MESSAGE } from '$lib/server/v4
 import { shelfOf } from '$lib/v4/read';
 import { fanWorkHeader } from '$lib/fanWork';
 import { v4Badges } from '$lib/itemBadges';
+import { listingSlugOf } from '$lib/server/listing';
 
 export const GET: RequestHandler = async ({ platform, params, url, setHeaders }) => {
   const env = platform?.env;
@@ -25,6 +26,7 @@ export const GET: RequestHandler = async ({ platform, params, url, setHeaders })
   if (!item || !isServed(item.state)) throw error(404, 'not found');
   const { data: maker } = await sb.from('creators').select('handle, display_name').eq('id', item.creator_id).maybeSingle();
   const site = await loadSite(sb, url);
+  const listing = await listingSlugOf(sb, item);
 
   setHeaders({ 'cache-control': 'public, max-age=60', ...PUBLIC_CORS });
   return json({
@@ -57,7 +59,12 @@ export const GET: RequestHandler = async ({ platform, params, url, setHeaders })
     credits: creditChain(item, maker, site.url),
     url: `${site.url}/v/${item.slug}`,
     fileUrl: `${site.url}/api/v4/${item.slug}/file`,
-    publishedAt: item.created_at
+    publishedAt: item.created_at,
+    // The page it belongs to (0048, D-110): every version or revision. A pack's is its pack id.
+    listing: listing ? { slug: listing, url: `${site.url}/l/${listing}`, data: `${site.url}/api/v4/listing/${listing}` } : null,
+    revision: item.revision ?? null,
+    licenceId: item.licence_id ?? null,
+    builtOn: item.built_on ?? []
   });
 };
 

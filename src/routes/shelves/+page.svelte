@@ -53,12 +53,12 @@
 {/if}
 
 {#snippet card(c: any)}
-  <a class="card" href="/v/{c.slug}">
+  <a class="card" href={c.href ?? `/v/${c.slug}`}>
     <span class="top"><ItemBadges badges={v4Badges(c)} /></span>
     <strong>{c.title}</strong>
     {#if c.summary}<span class="sum">{c.summary}</span>{/if}
     <span class="meta">
-      {#if c.kind === 'pack'}{c.pack_id} {c.pack_version}{#if providesLine(c.provides)}{' · '}{providesLine(c.provides)}{/if}{:else}{c.event_count} events{#if c.provides?.gm_notes} · GM notes included{/if}{/if}
+      {#if c.kind === 'pack'}{c.pack_id} {c.pack_version}{#if providesLine(c.provides)}{' · '}{providesLine(c.provides)}{/if}{:else}{#if c.revision && c.revision > 1}revision {c.revision} · {/if}{c.event_count} events{#if c.provides?.gm_notes} · GM notes included{/if}{/if}
     </span>
     <span class="meta">{c.creator ?? 'unknown'} · {c.download_count} downloads</span>
     {#if c.fan_setting}<span class="fan">{FAN_WORK_BADGE}: {c.fan_setting}</span>{/if}

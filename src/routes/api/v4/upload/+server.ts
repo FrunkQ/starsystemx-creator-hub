@@ -10,6 +10,7 @@ import { checkPreflight } from '$lib/server/gates';
 import { whyNotContributing } from '$lib/server/auth';
 import { gatesForTier } from '$lib/server/entitlements';
 import { publishV4 } from '$lib/server/v4';
+import { stagePush, releasePush } from '$lib/server/push';
 import { ATTESTATION_TEXT_VERSION } from '$lib/attestation';
 import { cleanSetting } from '$lib/fanWork';
 import { loadSite } from '$lib/server/site';
@@ -34,13 +35,33 @@ export const POST: RequestHandler = async ({ request, platform, locals, url }) =
   const refusal = await checkPreflight(sb, gates, viewer!, file.size, false);
   if (refusal) return json({ ok: false, ...refusal }, { status: 429 });
 
-  const result = await publishV4(env, sb, viewer!, new Uint8Array(await file.arrayBuffer()), {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const siteUrl = (await loadSite(sb, url)).url;
+  // ONE PATH FOR EVERY PUBLISH (D-110): the web upload is a push of one file, staged and released at
+  // once, so it lands on a listing like a push from the app. Before 0048 runs it publishes the old way.
+  const staged = await stagePush(env, sb, viewer!, {
+    files: [{ name: file.name, bytes, fingerprint: (form.get('fingerprint') as string | null)?.trim() || null }], pictures: [],
+    listing: { title: form.get('title'), summary: form.get('summary'), fanSetting: form.get('fanSetting') },
+    maxBytes: gates.max_bundle_bytes, attestationVersion: ATTESTATION_TEXT_VERSION, siteUrl
+  });
+  if (staged.ok) {
+    const released = await releasePush(sb, viewer!, staged.push.id, siteUrl);
+    if (!released.ok) return json({ ok: false, code: released.code, message: released.message }, { status: released.status });
+    const first = released.items[0];
+    return json({ ok: true, slug: first?.slug, listing: first?.listing, kind: staged.items[0]?.kind });
+  }
+  if (staged.code !== 'not-ready') {
+    const problems = staged.items[0]?.problems ?? staged.problems;
+    return json({ ok: false, code: staged.code, message: problems.length === 1 ? problems[0] : staged.message + ' ' + problems.join(' '), problems }, { status: staged.status });
+  }
+
+  const result = await publishV4(env, sb, viewer!, bytes, {
     maxBytes: gates.max_bundle_bytes,
     fanSetting: cleanSetting(form.get('fanSetting')),
     attestationVersion: ATTESTATION_TEXT_VERSION,
     title: form.get('title') as string | null,
     summary: form.get('summary') as string | null,
-    siteUrl: (await loadSite(sb, url)).url,
+    siteUrl,
     fingerprint: form.get('fingerprint') as string | null
   });
   if (!result.ok) {

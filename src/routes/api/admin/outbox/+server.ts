@@ -38,6 +38,9 @@ export const POST: RequestHandler = async ({ platform, locals, request, url }) =
   // And the creators' own: somebody said something about your map (D-52). Same pass, same rules -
   // it never throws, because it shares a drain with the Discord posts.
   const comments = await mailNewComments(env, sb, gates, site.url);
+  // Staged pushes nobody released lapse after seven days (D-110): dropped, reserving nothing. Never
+  // throws (before 0048 the table is not there), so it cannot take the drain down.
+  await sb.from('v4_pushes').delete().eq('state', 'staged').lt('expires_at', new Date().toISOString()).then(() => undefined, () => undefined);
 
   const report = await drainOutbox(env, sb, gates, site.name);
   return json({ ok: true, ...report, notice, comments });

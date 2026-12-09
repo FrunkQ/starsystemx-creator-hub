@@ -1,0 +1,62 @@
+// A LISTING'S PAGE (push to the store design 12.3, PH1 and PH5; D-110): one page per pack and per
+// campaign, holding every version or revision. A pack's page is at its pack id.
+import type { PageServerLoad, Actions } from './$types';
+import { error, fail } from '@sveltejs/kit';
+import { db } from '$lib/server/db';
+import { isStaff, whyNotContributing } from '$lib/server/auth';
+import { loadSite } from '$lib/server/site';
+import { loadListing, pictureUrl, askForRemoval, setListingShelf } from '$lib/server/listing';
+import { isServed } from '$lib/server/v4';
+import { providesLine } from '$lib/v4/read';
+import * as audit from '$lib/server/audit';
+
+export const load: PageServerLoad = async ({ platform, params, locals, url }) => {
+  const env = platform?.env;
+  if (!env?.SUPABASE_URL) throw error(500, 'not configured');
+  const sb = db(env);
+  const staff = isStaff(locals.viewer);
+  const view = await loadListing(sb, params.slug, locals.viewer, staff);
+  if (!view) throw error(404, 'Not found');
+  const site = await loadSite(sb, url);
+  const mine = locals.viewer?.id === view.listing.creator_id;
+  // Ships first, then parts, then everything else by key.
+  const rank = (k: string) => (k === 'designs' ? 0 : k === 'palette' ? 1 : 2);
+  const contents = [...view.contents].sort((a, b) => rank(a.key) - rank(b.key) || a.key.localeCompare(b.key) || (a.name ?? a.thing_id).localeCompare(b.name ?? b.thing_id));
+  return {
+    view: { ...view, contents },
+    mine, staff, signedIn: !!locals.viewer,
+    cover: view.listing.cover_sha256 ? pictureUrl(site.url, view.listing.cover_sha256) : null,
+    pictures: view.pictures.map((p) => ({ ...p, url: pictureUrl(site.url, p.sha256) })),
+    newestLine: view.newest?.kind === 'pack' ? providesLine(view.newest.provides) : null,
+    served: view.items.filter((i) => isServed(i.state)).map((i) => i.slug),
+    metaUrl: `${site.url}/api/v4/listing/${view.listing.slug}`,
+    newestMetaUrl: view.newest ? `${site.url}/api/v4/${view.newest.slug}` : null
+  };
+};
+
+export const actions: Actions = {
+  shelf: async ({ request, platform, locals, params }) => {
+    const env = platform?.env;
+    if (!env || !locals.viewer) throw error(404, 'Not found');
+    const blocked = whyNotContributing(locals.viewer);
+    if (blocked) return fail(403, { message: blocked });
+    const on = String((await request.formData()).get('on') ?? '') === '1';
+    const sb = db(env);
+    const r = await setListingShelf(sb, locals.viewer.id, params.slug, on);
+    if (!r.ok) return fail(r.status, { message: r.message });
+    await audit.record(sb, locals.viewer.id, on ? 'v4.listing-return' : 'v4.listing-withdraw', 'v4_listing:' + params.slug);
+    return { done: on ? 'Back on the shelf.' : 'Off the shelf. Every version is still served at its address, so campaigns that use them keep working.' };
+  },
+  removal: async ({ request, platform, locals, params }) => {
+    const env = platform?.env;
+    if (!env || !locals.viewer) throw error(404, 'Not found');
+    const blocked = whyNotContributing(locals.viewer);
+    if (blocked) return fail(403, { message: blocked });
+    const form = await request.formData();
+    const sb = db(env);
+    const r = await askForRemoval(sb, locals.viewer.id, params.slug, String(form.get('reason') ?? ''), (form.get('item') as string | null) || null);
+    if (!r.ok) return fail(r.status, { message: r.message });
+    await audit.record(sb, locals.viewer.id, 'v4.ask-removal', 'v4_listing:' + params.slug);
+    return { done: 'Sent to the owner. The listing stays as it is until they act.' };
+  }
+};

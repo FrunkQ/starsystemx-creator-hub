@@ -2970,3 +2970,45 @@ fingerprint is dropped quietly (`tolerantWrite`) and reads use `*`, so nothing b
 
 Fixtures refreshed from SSE4 main. The dressing toy names its entries bare, so the store refuses it
 under its own `test.` id, as SSE4's `checkPack` does; tests read it under an `sse.` id.
+
+### D-110. The push to the store: listings, stage then release (SSE4 push to the store design, PH1 to PH5)
+
+The owner, 9 Dec 2026 12:01 UTC, "yes to all then" (project file `sse4/designs/SSE4-push-to-store-design.md`,
+section 14A). Shapes agreed with the app thread "Build the push to the store": project file
+`sse4/push/store-push-api.md`. Migration 0048 (the owner runs it).
+
+**A listing is a page per pack id and per campaign** (`v4_listings`), holding every version or
+revision, pictures, licence id, built-on list and the newest version's contents (`v4_contents`). A
+pack's listing slug is its pack id (`/l/<pack id>`, `/api/v4/listing/<pack id>`). A campaign's is
+keyed on the save's own `campaign.id` per maker (`campaign:<maker>:<id>`: someone else's copy of the
+same campaign is their own page); each push of it is the next revision, at `<listing>-r<n>`. Old
+addresses (`/v/<slug>`, `/api/v4/<slug>`) are unchanged. The shelves show one card per listing.
+0048 fills in a listing for every item already published, writing only the new columns.
+
+**Stage, then release.** `POST /api/v4/push` (JSON, base64 files, up to 8 files and 64 MB) checks
+the files together in need order with the same reader as the web upload, stores the bytes by hash
+and keeps one `v4_pushes` row; nothing is public and nothing reserved. `POST /api/v4/push/<id>/release`
+calls `v4_release_push`, which inserts every row in one transaction or none (the 0046 trigger still
+runs). `release: true` does both in one call. Unreleased pushes are dropped after seven days by the
+outbox drain. The web upload is now a push of one file, so it lands on a listing too; before 0048 it
+publishes the old way. One push counts once against the daily allowance. A push needs `attest: true`.
+
+**The app's own routes** (push, release, listing removal and shelf, device pairing) answer CORS only
+for SSE4's addresses (v4., beta., starsystemx.com, plus config `app_origins`), never `*`, never with
+credentials, and a cross-origin call is identified by its bearer token alone; the session cookie is
+ignored there.
+
+**The goes list** (`src/lib/v4/push-goes.json`, a provisional copy of SSE4's `crates/sse-pack/push-goes.json`
+until it lands) is applied to every campaign: goes and asks kept, stays and anything unnamed taken
+out; the GM record still follows `record_public`. It replaces the hand-written strip rules (D-107).
+Copy SSE4's table over it whole when it lands.
+
+**Licence ids** (CC-BY-4.0 default, CC-BY-SA-4.0, CC-BY-NC-4.0, CC0-1.0, all-rights-reserved; else
+shown as written and treated as all rights reserved), stored as `licence_id`. A pack's own licence
+is never rewritten; a campaign's comes from the push. **Built on** (`about.built_on` on a pack,
+`built_on` on a campaign) is checked against what this store serves: not all-rights-reserved, not
+paid, share-alike stays share-alike, non-commercial never priced. **Contents index**: every thing
+under a by-id key with its name, and figures from `about.figures` for designs and parts. **Listing
+pictures** are checked from their own bytes (JPEG, PNG or WebP, 512 KB, 1200 wide), served at
+`/api/v4/picture/<sha256>` only while a visible listing shows them. **Ask for removal** files a
+request; the owner alone removes or declines, on the reports page. Removed is a state; nothing is deleted.

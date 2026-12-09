@@ -557,6 +557,12 @@ export type V4ItemRow = {
   attested_at: string | null;
   created_at: string;
   updated_at: string;
+  /** 0048: the listing it is a version or revision of; its campaign revision; licence id; built-on list; the push. */
+  listing_id?: string | null;
+  revision?: number | null;
+  licence_id?: string | null;
+  built_on?: unknown[];
+  push_id?: string | null;
 };
 
 /** Every pack id ever published and who claimed it; `creator_id` null once that account is deleted (0046). */
@@ -573,6 +579,75 @@ export type V4PackVersionRow = {
   sha256: string;
   slug: string;
   published_at: string;
+};
+
+/** A page per pack id and per published campaign (0048, D-110). */
+export type V4ListingRow = {
+  id: string;
+  kind: 'pack' | 'campaign';
+  key: string;
+  slug: string;
+  creator_id: string;
+  title: string;
+  summary: string | null;
+  cover_sha256: string | null;
+  licence_id: string | null;
+  fan_setting: string | null;
+  state: 'public' | 'withdrawn' | 'held' | 'removed';
+  newest_item_id: string | null;
+  built_on: unknown[];
+  created_at: string;
+  updated_at: string;
+};
+
+/** A staged push from the app (0048): the rows its files become at release. */
+export type V4PushRow = {
+  id: string;
+  creator_id: string;
+  state: 'staged' | 'released' | 'lapsed';
+  files: unknown[];
+  pictures: unknown[];
+  problems: unknown[];
+  listing: unknown;
+  created_at: string;
+  expires_at: string;
+  released_at: string | null;
+};
+
+export type V4ListingPictureRow = {
+  id: string;
+  listing_id: string;
+  item_id: string | null;
+  sha256: string;
+  mime: string;
+  width: number;
+  height: number;
+  bytes: number;
+  thing_id: string | null;
+  caption: string | null;
+  position: number;
+  created_at: string;
+};
+
+export type V4ContentRow = {
+  item_id: string;
+  key: string;
+  thing_id: string;
+  name: string | null;
+  figures: Record<string, number> | null;
+};
+
+export type V4RemovalRequestRow = {
+  id: string;
+  creator_id: string | null;
+  listing_id: string | null;
+  item_id: string | null;
+  reason: string;
+  state: 'open' | 'done' | 'declined';
+  created_at: string;
+  closed_at: string | null;
+  closed_by: string | null;
+  note: string | null;
 };
 
 export type V4ReportRow = {
@@ -636,9 +711,16 @@ export interface Database {
       v4_reports: Table<V4ReportRow, [Rel<'v4_reports_item_id_fkey', 'item_id', 'v4_items', 'id'>]>;
       v4_pack_ids: Table<V4PackIdRow>;
       v4_pack_versions: Table<V4PackVersionRow>;
+      v4_listings: Table<V4ListingRow>;
+      v4_pushes: Table<V4PushRow>;
+      v4_listing_pictures: Table<V4ListingPictureRow>;
+      v4_contents: Table<V4ContentRow>;
+      v4_removal_requests: Table<V4RemovalRequestRow>;
     };
     Views: { [_ in never]: never };
     Functions: {
+      // Release a staged push, all files or none (0048).
+      v4_release_push: { Args: { p_push: string; p_creator: string }; Returns: unknown };
       asset_refcount: { Args: { p_sha256: string }; Returns: number };
       increment_download: { Args: { p_system_id: string }; Returns: undefined };
       creator_tier: { Args: { p_creator_id: string }; Returns: AccountTier };

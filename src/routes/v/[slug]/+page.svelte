@@ -34,7 +34,7 @@
 
 <svelte:head><title>{it.title} - {data.site.name}</title></svelte:head>
 
-<p class="crumb"><a href="/shelves">Shelves</a> › {data.shelfTitle}</p>
+<p class="crumb"><a href="/shelves">Shelves</a> › {data.shelfTitle}{#if data.listingSlug} › <a href="/l/{data.listingSlug}">{it.kind === 'pack' ? 'All versions' : 'All revisions'}</a>{/if}</p>
 <h1>{it.title}</h1>
 <p class="badgeline"><ItemBadges badges={v4Badges(it)} /></p>
 {#if it.summary}<p class="lede">{it.summary}</p>{/if}
@@ -93,6 +93,8 @@
     <dt>Kernel</dt><dd class="mono">{it.kernel_range}</dd>
     <dt>Licence</dt><dd>{it.licence}</dd>
   {:else}
+    {#if it.revision}<dt>Revision</dt><dd>{it.revision}</dd>{/if}
+    {#if it.licence_id}<dt>Licence</dt><dd>{it.licence_id}</dd>{/if}
     <dt>Universe</dt><dd class="mono">{it.universe_root}</dd>
     <dt>Events</dt><dd>{it.event_count}</dd>
     <dt>State hash</dt><dd class="mono">{it.state_hash}</dd>

@@ -7,6 +7,7 @@ import { loadSite } from '$lib/server/site';
 import { shelfOf, SHELVES } from '$lib/v4/read';
 import { editV4Listing, setOwnShelf, isServed, goneVersion, GONE_MESSAGE, TITLE_MAX, SUMMARY_MAX } from '$lib/server/v4';
 import { cleanSetting } from '$lib/fanWork';
+import { listingSlugOf } from '$lib/server/listing';
 
 export const load: PageServerLoad = async ({ platform, params, locals, url }) => {
   const env = platform?.env;
@@ -33,8 +34,9 @@ export const load: PageServerLoad = async ({ platform, params, locals, url }) =>
   const site = await loadSite(sb, url);
   const shelf = item.kind === 'pack' ? SHELVES.find((s) => s.id === shelfOf(item.pack_kinds)) : null;
 
+  const listingSlug = await listingSlugOf(sb, item);
   return {
-    item, maker, versions: versions ?? [], staff, mine, openReports: openReports ?? 0,
+    item, maker, listingSlug, versions: versions ?? [], staff, mine, openReports: openReports ?? 0,
     shelfTitle: shelf?.title ?? 'Campaigns',
     signedIn: !!locals.viewer,
     limits: { title: TITLE_MAX, summary: SUMMARY_MAX },
