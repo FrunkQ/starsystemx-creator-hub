@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.78.1 - 2026-12-09
+
+**Publishing follows SSE4's final rules for what leaves a campaign.** Explorers now uses SSE4's own
+finished list of what a published campaign keeps and what stays private, and its list of licences
+and what each allows. A section SSE4 adds later stays private until both sides name it, so nothing
+new slips out by accident. Things a GM made on their device (lenses and the like) now travel with the
+campaign, as SSE4 intends; unread V3 notes stay private.
+
 ## 0.78.0 - 2026-12-09
 
 **Every SSE4 page has a picture.** Explorers now draws a card for every SSE4 pack and campaign page,

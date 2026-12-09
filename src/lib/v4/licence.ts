@@ -7,18 +7,28 @@
 // `built_on` is the credit a copy carries by itself: the pack id, version and maker it came from, its
 // licence, and that source's own list. It only grows. The store checks each entry that names a pack
 // it serves: the pack exists, its licence allowed the copy, and the new licence honours it.
+import goesTable from './push-goes.json';
+
+// THE LIST AND ITS RULES are read from SSE4's goes table (push-goes.json `licences`, copied whole), so
+// the app and the store judge a built-on chain the same way.
+interface LicenceRow { id: string; words: string; may: string; copy: boolean; share_alike: boolean; non_commercial: boolean; default?: boolean }
+const ROWS = (goesTable as unknown as { licences: LicenceRow[] }).licences;
 
 export const LICENCE_IDS = ['CC-BY-4.0', 'CC-BY-SA-4.0', 'CC-BY-NC-4.0', 'CC0-1.0', 'all-rights-reserved'] as const;
 export type LicenceId = (typeof LICENCE_IDS)[number];
-export const DEFAULT_LICENCE: LicenceId = 'CC-BY-4.0';
+export const DEFAULT_LICENCE: LicenceId = (ROWS.find((r) => r.default)?.id as LicenceId) ?? 'CC-BY-4.0';
+export const LICENCE_RULES: Record<LicenceId, { copy: boolean; share_alike: boolean; non_commercial: boolean }> =
+  Object.fromEntries(ROWS.map((r) => [r.id, { copy: r.copy, share_alike: r.share_alike, non_commercial: r.non_commercial }])) as never;
 
-export const LICENCE_WORDS: Record<LicenceId, { label: string; may: string; url: string | null }> = {
-  'CC-BY-4.0': { label: 'CC BY 4.0', may: 'use, copy and change, with credit', url: 'https://creativecommons.org/licenses/by/4.0/' },
-  'CC-BY-SA-4.0': { label: 'CC BY-SA 4.0', may: 'use, copy and change, with credit; copies carry the same licence', url: 'https://creativecommons.org/licenses/by-sa/4.0/' },
-  'CC-BY-NC-4.0': { label: 'CC BY-NC 4.0', may: 'use, copy and change, with credit; never for sale', url: 'https://creativecommons.org/licenses/by-nc/4.0/' },
-  'CC0-1.0': { label: 'CC0', may: 'anything', url: 'https://creativecommons.org/publicdomain/zero/1.0/' },
-  'all-rights-reserved': { label: 'All rights reserved', may: 'use it in their games; not copy or change it', url: null }
+const URLS: Record<LicenceId, string | null> = {
+  'CC-BY-4.0': 'https://creativecommons.org/licenses/by/4.0/',
+  'CC-BY-SA-4.0': 'https://creativecommons.org/licenses/by-sa/4.0/',
+  'CC-BY-NC-4.0': 'https://creativecommons.org/licenses/by-nc/4.0/',
+  'CC0-1.0': 'https://creativecommons.org/publicdomain/zero/1.0/',
+  'all-rights-reserved': null
 };
+export const LICENCE_WORDS: Record<LicenceId, { label: string; may: string; url: string | null }> =
+  Object.fromEntries(ROWS.map((r) => [r.id, { label: r.words, may: r.may, url: URLS[r.id as LicenceId] ?? null }])) as never;
 
 /**
  * The licence id a written licence names, or null when it names none from the list (then it is shown
@@ -43,7 +53,7 @@ export function licenceIdOf(raw: unknown): LicenceId | null {
 export const effectiveLicence = (raw: unknown): LicenceId => licenceIdOf(raw) ?? 'all-rights-reserved';
 
 /** Whether others may copy and change work under this licence. */
-export const allowsCopy = (id: LicenceId) => id !== 'all-rights-reserved';
+export const allowsCopy = (id: LicenceId) => LICENCE_RULES[id]?.copy ?? false;
 
 export interface BuiltOn {
   pack: string;
@@ -111,8 +121,8 @@ export function checkBuiltOn(
     const name = `"${src.title}" (${e.pack} ${e.version})`;
     if (src.priced) problems.push(`it is built on ${name}, a paid pack, which may not be copied into other work`);
     else if (!allowsCopy(theirs)) problems.push(`it is built on ${name}, whose licence (all rights reserved) does not allow copies`);
-    else if (theirs === 'CC-BY-SA-4.0' && own.licence !== 'CC-BY-SA-4.0') problems.push(`it is built on ${name}, which is share-alike: a copy must carry CC BY-SA 4.0 too`);
-    else if (theirs === 'CC-BY-NC-4.0' && own.priced) problems.push(`it is built on ${name}, which is non-commercial: it can never be sold`);
+    else if (LICENCE_RULES[theirs]?.share_alike && own.licence !== theirs) problems.push(`it is built on ${name}, which is share-alike: a copy must carry ${LICENCE_WORDS[theirs].label} too`);
+    else if (LICENCE_RULES[theirs]?.non_commercial && own.priced) problems.push(`it is built on ${name}, which is non-commercial: it can never be sold`);
   }
   return problems;
 }
