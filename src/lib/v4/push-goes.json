@@ -1,23 +1,28 @@
 {
-  "about": "THE STORE'S PROVISIONAL COPY of SSE4's goes list (crates/sse-pack/push-goes.json, owned by the app thread 'Build the push to the store', PS1; push to the store design section 7). Each section of a campaign save is goes, asks (a tick on the app's sheet, off by default) or stays. A path is a top-level key, or workspace.<key>, export.<key> or stack.<key>; the longest matching path wins; anything unnamed stays. The store keeps goes and asks (the app has already removed unticked asks) and strips stays and anything unknown; export.record follows record_public. When SSE4's table lands, copy it over this file whole; never edit only this copy.",
+  "about": "What leaves the device when something is pushed to the store (push to the store, PS1; handover/design/SSE4-push-to-store-design.md section 7, accepted by Alex 9 Dec 2026). The push is BUILT from this list, never made by deleting from a save: a path is a top-level key of the file, or a dotted path under one (workspace.bookmarks, export.record). goes: it travels. asks: it travels only when its tick is on (asks names the tick; ticks are off by default). stays: it never travels. A path the table does not name stays, so anything a later save gains stays at home until someone adds it here. A path with named children is a container: only its named children are looked at; a path with none travels whole. The app (packages/ui-contract/src/push-goes.ts) and, by copy, the Explorers store read this one file, so they cannot disagree.",
   "campaign": {
     "schema": "goes",
     "campaign": "goes",
     "made_by": "goes",
-    "app": "goes",
     "saved_at": "goes",
     "title": "goes",
     "root": "goes",
     "state_hash": "goes",
     "licence": "goes",
     "built_on": "goes",
-    "record_public": "goes",
+    "record_public": "asks",
     "export": "goes",
+    "export.format": "goes",
+    "export.kernel_version": "goes",
+    "export.root": "goes",
+    "export.seed": "goes",
+    "export.manifest_id": "goes",
+    "export.packs": "goes",
+    "export.head": "goes",
+    "export.events": "goes",
     "export.record": "asks",
     "export.record_head": "asks",
-    "stack": "goes",
-    "seats": "stays",
-    "assets": "asks",
+    "workspace": "goes",
     "workspace.applied": "goes",
     "workspace.undo": "stays",
     "workspace.redo": "stays",
@@ -33,11 +38,18 @@
     "workspace.playbook": "asks",
     "workspace.layouts": "goes",
     "workspace.sol_sheet": "goes",
-    "workspace.unread": "goes",
+    "workspace.unread": "stays",
     "workspace.credits": "goes",
-    "workspace.made": "stays"
+    "workspace.made": "goes",
+    "stack": "goes",
+    "stack.added": "goes",
+    "stack.campaign": "goes",
+    "stack.changes": "goes",
+    "seats": "stays",
+    "assets": "asks"
   },
   "asks": {
+    "record_public": "gm-notes",
     "export.record": "gm-notes",
     "export.record_head": "gm-notes",
     "workspace.party": "party",
@@ -46,9 +58,33 @@
     "assets": "pictures"
   },
   "ticks": [
-    { "id": "gm-notes", "words": "Include GM notes" },
-    { "id": "party", "words": "Include the party's ship, bookmarks and Playbook" },
-    { "id": "pictures", "words": "Include postcards and photographs" }
+    {"id": "gm-notes", "words": "Include GM notes"},
+    {"id": "party", "words": "Include the party's ship, bookmarks and Playbook"},
+    {"id": "pictures", "words": "Include postcards, photographs and uploaded pictures"}
   ],
-  "pack": {}
+  "pack": {
+    "format": "goes",
+    "id": "goes",
+    "version": "goes",
+    "kind": "goes",
+    "requires": "goes",
+    "suggests": "goes",
+    "about": "goes",
+    "kernel_range": "goes",
+    "fictional": "goes",
+    "replaces": "goes",
+    "provides": "goes",
+    "seed_namespace": "goes",
+    "licence": "goes",
+    "sources": "goes",
+    "fudges": "goes",
+    "reproduction": "goes"
+  },
+  "licences": [
+    {"id": "CC-BY-4.0", "words": "CC BY 4.0", "may": "use, copy and change, with credit", "copy": true, "share_alike": false, "non_commercial": false, "default": true},
+    {"id": "CC-BY-SA-4.0", "words": "CC BY-SA 4.0", "may": "use, copy and change, with credit; copies carry this licence", "copy": true, "share_alike": true, "non_commercial": false},
+    {"id": "CC-BY-NC-4.0", "words": "CC BY-NC 4.0", "may": "use, copy and change, with credit; never for sale", "copy": true, "share_alike": false, "non_commercial": true},
+    {"id": "CC0-1.0", "words": "CC0", "may": "anything", "copy": true, "share_alike": false, "non_commercial": false},
+    {"id": "all-rights-reserved", "words": "All rights reserved", "may": "use it in their games; not copy or change it", "copy": false, "share_alike": false, "non_commercial": false}
+  ]
 }

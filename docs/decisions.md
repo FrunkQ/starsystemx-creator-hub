@@ -3040,3 +3040,12 @@ slideshow on detailed look". Split agreed with the app thread the same hour.
 - Migration 0049: `v4_listing_pictures.source`; `asset_refcount` counts listing pictures, so
   deleting a V3 map that shares bytes can never delete a listing's picture; `v4_release_push` writes
   the source. The `/api/v4/picture/<sha>` route of 0.77.0 is gone (nothing used it yet).
+
+### D-112. The goes list and licences are SSE4's final table, container rule (9 Dec 2026)
+
+SSE4 PR 1119 settled `crates/sse-pack/push-goes.json`; the store's `src/lib/v4/push-goes.json` is now a
+whole copy of it, no longer provisional (D-110). `answerFor` follows SSE4's container rule: a named path
+answers for itself; a path with named children is a container, so an unnamed child stays even when the
+container goes; a named path with no named children travels whole. `licence.ts` reads the list, the
+copy, share-alike and non-commercial rules and the default from the same file's `licences`. To update:
+copy SSE4's file over whole, never edit the store's copy.

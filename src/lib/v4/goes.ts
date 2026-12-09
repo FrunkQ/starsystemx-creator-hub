@@ -1,25 +1,34 @@
 // THE GOES LIST ON A CAMPAIGN (SSE4 push to the store design section 7, PH4; D-110). PURE.
 //
 // Every campaign that arrives, from the app's push, the web upload or a hand-built file, goes through
-// the same table (push-goes.json, a copy of SSE4's): sections marked goes or asks are kept, sections
+// the same table (push-goes.json, copied whole from SSE4's crates/sse-pack/push-goes.json): sections marked goes or asks are kept, sections
 // marked stays and anything the table does not name are taken out. The GM record (`export.record`,
 // `export.record_head`) follows `record_public` as before (Alex 8 Dec 2026). The undo and redo stacks
 // are kept as empty lists, because SSE4's reader expects the two to be there.
 import goesTable from './push-goes.json';
 
 export type Answer = 'goes' | 'asks' | 'stays';
-export interface GoesTable { campaign: Record<string, Answer>; asks?: Record<string, string>; pack?: Record<string, Answer> }
+export interface GoesTable { campaign: Record<string, Answer>; asks?: Record<string, string>; pack?: Record<string, Answer>; licences?: unknown[] }
 
 export const GOES = goesTable as unknown as GoesTable;
 const CONTAINERS = ['workspace', 'export', 'stack'] as const;
 const GM_NOTES = new Set(['export.record', 'export.record_head']);
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** The answer for a path: the longest named path that is it or holds it; unnamed stays. */
+/**
+ * The answer for a path, by SSE4's rule (push-goes.json "about"): a named path answers for itself; a
+ * path with named children is a container, so an unnamed child of it stays; a named path with no named
+ * children travels whole, children and all. Anything else stays.
+ */
 export function answerFor(table: GoesTable, path: string): Answer {
+  const named = table.campaign[path];
+  if (named) return named;
   const parts = path.split('.');
-  for (let n = parts.length; n > 0; n--) {
-    const a = table.campaign[parts.slice(0, n).join('.')];
+  for (let n = parts.length - 1; n > 0; n--) {
+    const parent = parts.slice(0, n).join('.');
+    const container = Object.keys(table.campaign).some((k) => k.startsWith(parent + '.'));
+    if (container) return 'stays';
+    const a = table.campaign[parent];
     if (a) return a;
   }
   return 'stays';

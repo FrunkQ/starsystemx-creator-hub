@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { licenceIdOf, effectiveLicence, readBuiltOn, checkBuiltOn, flatBuiltOn } from '../src/lib/v4/licence';
-import { applyGoes, answerFor, GOES } from '../src/lib/v4/goes';
+import { applyGoes, answerFor, GOES, type GoesTable } from '../src/lib/v4/goes';
 import { contentsOf } from '../src/lib/v4/contents';
 import { pictureInfo, pictureProblems } from '../src/lib/v4/picture';
 import { readV4 } from '../src/lib/v4/read';
@@ -76,7 +76,7 @@ describe('the goes list on a campaign (design 7, PH4)', () => {
     d.seats = { roles: [{ name: 'MARK-seat', key: 'MARK-key' }] };
     d.workspace.undo = [{ note: 'MARK-undo' }];
     d.workspace.redo = [{ note: 'MARK-redo' }];
-    d.workspace.made = { lenses: [{ id: 'MARK-made' }] };
+    d.workspace.unread = { v3: [{ id: 'MARK-unread' }] };
     d.workspace.something_new = 'MARK-unknown-workspace';
     d.agent_keys = { openai: 'MARK-secret' };
     d.export.record = { notes: 'MARK-gm-note' };
@@ -89,7 +89,7 @@ describe('the goes list on a campaign (design 7, PH4)', () => {
     expect(JSON.parse(text).workspace.undo).toEqual([]);
     if (r.item.kind === 'campaign') {
       expect(r.item.campaignId).toBe('cabcdefghij');
-      expect(r.item.stripped).toEqual(expect.arrayContaining(['seats', 'agent_keys', 'workspace.made', 'workspace.something_new', 'export.record']));
+      expect(r.item.stripped).toEqual(expect.arrayContaining(['seats', 'agent_keys', 'workspace.unread', 'workspace.something_new', 'export.record']));
     }
   });
   it('keeps the GM notes only when the GM chose to publish them, and the asks the app sent', () => {
@@ -107,6 +107,20 @@ describe('the goes list on a campaign (design 7, PH4)', () => {
     expect(answerFor(GOES, 'export.record')).toBe('asks');
     expect(answerFor(GOES, 'workspace.whatever')).toBe('stays');
     expect(answerFor(GOES, 'mystery')).toBe('stays');
+  });
+  it('treats a named path with named children as a container (SSE4 container rule)', () => {
+    const t: GoesTable = { campaign: { box: 'goes', 'box.a': 'goes', whole: 'goes' } };
+    expect(answerFor(t, 'box.a')).toBe('goes');
+    expect(answerFor(t, 'box.later_secret')).toBe('stays');
+    expect(answerFor(t, 'whole.anything')).toBe('goes');
+    expect(answerFor(t, 'whole.deep.er')).toBe('goes');
+    expect(answerFor(GOES, 'export.future_secret')).toBe('stays');
+    expect(answerFor(GOES, 'workspace.unread')).toBe('stays');
+    expect(answerFor(GOES, 'workspace.made')).toBe('goes');
+  });
+  it('reads the licence rules from the same table', () => {
+    expect(GOES.licences?.length).toBeGreaterThan(0);
+    expect(licenceIdOf('CC-BY-4.0')).toBe('CC-BY-4.0');
   });
 });
 
