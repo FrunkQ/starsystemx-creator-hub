@@ -259,15 +259,16 @@ pre {
 }
 code, kbd, samp { font-family: var(--font-mono); }
 
-button {
+button, a.button {
   font: inherit; background: var(--panel); color: var(--ink);
   border: 1px solid var(--frame); border-radius: var(--radius); padding: 7px 12px; cursor: pointer;
   transition: transform var(--quick) var(--ease), box-shadow var(--quick) var(--ease);
 }
 /* A 1px lift and a hard shadow: the chart room's "this will move" (interface style 5). */
-button:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: var(--press); }
+button:hover:not(:disabled), a.button:hover { transform: translate(-1px, -1px); box-shadow: var(--press); }
 button:active:not(:disabled) { transform: none; box-shadow: none; }
-button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+a.button { display: inline-block; text-decoration: none; }
+button.primary, a.button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 button.danger { border-color: var(--bad); color: var(--bad); }
 /* A form button that has to sit in a nav row of links without looking like a button. */
 button.linkish {

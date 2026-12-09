@@ -35,8 +35,15 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url }) => {
   const listingOf = new Map((listingRows ?? []).map((l) => [l.id, l]));
   // A listing's cover on its card, only once the review ledger has approved it (D-111).
   const shownCovers = await ledger.approvedOnly(sb, (listingRows ?? []).map((l) => l.cover_sha256).filter((x): x is string => !!x)).catch(() => new Set<string>());
+  // The cover's screen (D-113), applied on the shelf as on the page; the store's card is already drawn
+  // in its screen. Before 0050 there is none.
+  const coverShas = [...shownCovers];
+  const { data: screenRows, error: noScreen } = coverShas.length
+    ? await sb.from('v4_listing_pictures').select('listing_id, sha256, screen, source').in('sha256', coverShas)
+    : { data: [], error: null };
+  const screenOf = new Map(noScreen ? [] : ((screenRows ?? []) as { listing_id: string; sha256: string; screen: string | null; source: string }[]).map((p) => [p.listing_id + p.sha256, p.source === 'card' ? null : p.screen]));
   const seen = new Set<string>();
-  const rows: (V4Card & { href: string; revision?: number | null; cover: string | null })[] = [];
+  const rows: (V4Card & { href: string; revision?: number | null; cover: string | null; coverScreen: string | null })[] = [];
   for (const r of all) {
     const l = r.listing_id ? listingOf.get(r.listing_id) : undefined;
     if (l && l.state !== 'public') continue; // its maker took the whole listing off the shelf
@@ -45,7 +52,7 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url }) => {
     seen.add(key);
     const href = l ? '/l/' + l.slug : r.kind === 'pack' && r.pack_id ? '/l/' + r.pack_id : '/v/' + r.slug;
     const cover = l?.cover_sha256 && shownCovers.has(l.cover_sha256) ? '/asset/' + l.cover_sha256 : null;
-    rows.push({ ...r, title: l?.title ?? r.title, summary: l?.summary ?? r.summary, href, cover });
+    rows.push({ ...r, title: l?.title ?? r.title, summary: l?.summary ?? r.summary, href, cover, coverScreen: l && cover ? screenOf.get(l.id + l.cover_sha256) ?? null : null });
   }
   const ids = [...new Set(rows.map((r) => r.creator_id))];
   const { data: people } = ids.length ? await sb.from('creators').select('id, handle, display_name').in('id', ids) : { data: [] };

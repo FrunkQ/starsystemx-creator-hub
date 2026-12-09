@@ -6,8 +6,18 @@
 contents lists"). Now it names what people browse for: stars, planets, moons, ships, stations, parts,
 people and so on, as SSE4 counts them when it publishes. Until a pack is published again from SSE4,
 its card shows what Explorers can count itself, with files, credits and the In memory lists left out.
-The "contains" filter finds V3 maps and SSE4 listings alike. Needs database change 0050 to keep SSE4's
-counts; until it runs, cards show Explorers' own count.
+The "contains" filter finds V3 maps and SSE4 listings alike.
+
+**One picture system.** A campaign's card draws its real system, orbits and all, in the V3 pixel
+style, from a sketch SSE4 sends. SSE4's own pictures say whether they are Real or Vector; the store's
+card is the Diagram. Any picture, or the card, can wear a green, amber or mono screen to look "in
+universe"; the picture itself is never changed, so the maker can switch it back at any time.
+
+**Easier to find.** "Share a map" is now "Share something from SSE", with a big button for SSE4
+campaigns and packs, and every SSE4 listing and version page has "Upload a new version".
+
+Needs database change 0050 to keep SSE4's counts, sketches, looks and screens; until it runs, cards
+show Explorers' own count and pictures show as taken.
 
 ## 0.78.1 - 2026-12-09
 

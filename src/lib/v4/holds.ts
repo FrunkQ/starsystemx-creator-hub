@@ -49,7 +49,10 @@ export const THINGS: Record<string, [string, string]> = {
   symbols: ['symbol', 'symbols'],
   themes: ['theme', 'themes'],
   view_styles: ['view style', 'view styles'],
-  tours: ['tour', 'tours']
+  tours: ['tour', 'tours'],
+  chapters: ['chapter', 'chapters'],
+  bookmarks: ['bookmark', 'bookmarks'],
+  postcards: ['postcard', 'postcards']
 };
 
 const MAX_COUNT = 1e9;

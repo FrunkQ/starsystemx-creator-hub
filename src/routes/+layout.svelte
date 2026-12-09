@@ -33,6 +33,7 @@
     document.documentElement.dataset.theme = t;
     try { localStorage.setItem('sx-theme', t); } catch { /* refused storage: it lasts this page only */ }
   }
+  import ScreenFilters from '$lib/components/ScreenFilters.svelte';
 </script>
 
 <!-- Cloudflare Web Analytics. `defer` and nothing else: no third-party script gets to block a page
@@ -65,7 +66,7 @@
     <div class="navlinks">
     <!-- One way in (SP17): the V3 library is two shelves there, and each leads on to Browse. -->
     <a href="/shelves">Shelves</a>
-    <a href="/upload">Share a map</a>
+    <a href="/upload">Share something from SSE</a>
     {#if data?.viewer}
       <a class="me" href="/account">
         {data.viewer.handle}
@@ -125,6 +126,7 @@
 </header>
 
 <main id="main">
+  <ScreenFilters />
   {@render children()}
 </main>
 

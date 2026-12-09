@@ -545,6 +545,8 @@ export type V4ItemRow = {
   provides: Record<string, number>;
   /** What SSE4 counted it holds (0050, D-113); absent before the migration runs. */
   holds?: Record<string, number> | null;
+  /** A campaign's sketch of its system, as SSE4 sent it (0050, D-113), for the Diagram cover. */
+  sketch?: unknown;
   universe_root: string | null;
   state_hash: string | null;
   event_count: number | null;
@@ -630,6 +632,10 @@ export type V4ListingPictureRow = {
   position: number;
   /** 0049: 'upload' (the maker's own), 'app' (drawn by SSE4), 'card' (drawn by the store). */
   source?: 'upload' | 'app' | 'card';
+  /** 0050 (D-113): which camera look a picture is ('real', 'vector'); null for the card and plain uploads. */
+  look?: 'real' | 'vector' | null;
+  /** 0050 (D-113): the screen it is shown on (night amber mono green); null is as taken. */
+  screen?: string | null;
   created_at: string;
 };
 

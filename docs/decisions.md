@@ -3060,3 +3060,11 @@ things as sent (`src/lib/v4/holds.ts`, names matching the V3 "contains" pills) i
 manifest count with PLUMBING left out (files, the bundle's contents map, credits, memorials, In memory, GM
 notes and real data, which are said elsewhere). The thing list is provisional until SSE4 owns it in a
 shared table; then the store copies it whole.
+
+One picture system (Alex 9 Dec 16:00, agreed with the app thread): the store's card is the Diagram look
+for every listing, and a campaign that sends `sketch` (src/lib/v4/sketch.ts, v4_items.sketch) gets the V3
+system diagram (cover/generate.ts renderCover) of its real orbits. SSE4 stops drawing auto covers. Real and
+Vector pictures come from the app's camera with `look` (v4_listing_pictures.look). Screens are the cover
+palettes (night, amber, mono, green): the card is drawn in its screen; a photo's `screen` is applied when the
+page is drawn by an SVG colour matrix (src/lib/v4/screens.ts, ScreenFilters in the layout), so its bytes,
+hash and review never change. A photo keeps black near black (PHOTO_FLOOR) where the card lifts it to 0.3.

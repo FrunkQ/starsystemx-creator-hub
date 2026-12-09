@@ -42,6 +42,10 @@
     if (add.length) await sendPictures({ add });
   }
   const fig = (f: Record<string, number> | null) => (f ? Object.entries(f).map(([k, n]) => `${k.replace(/_/g, ' ')} ${n}`).join(' · ') : '');
+  import { screenStyle, SCREENS, SCREEN_WORDS, LOOK_WORDS } from '$lib/v4/screens';
+  // Which look a picture is (D-113): the store's card is a Diagram; SSE4's camera sends real or vector.
+  const lookOf = (p: { source?: string; look?: string | null }) =>
+    p.source === 'card' ? LOOK_WORDS.diagram : p.look === 'real' || p.look === 'vector' ? LOOK_WORDS[p.look] : null;
 </script>
 
 <svelte:head><title>{l.title} - {data.site.name}</title>{#if data.cover}<meta property="og:image" content={data.cover} />{/if}<meta property="og:title" content={l.title} /></svelte:head>
@@ -53,8 +57,8 @@
   <div class="show" role="region" aria-label="Pictures">
     {#each slides as p, i (p.id)}
       <figure class="slide" class:on={i === slide % slides.length}>
-        <img src={p.url} alt={p.caption ?? ''} loading={i === 0 ? 'eager' : 'lazy'} />
-        {#if p.caption || p.state === 'waiting'}<figcaption>{p.caption ?? ''}{#if p.state === 'waiting'} <em>(waiting for a moderator; only you see it)</em>{/if}</figcaption>{/if}
+        <img src={p.url} alt={p.caption ?? ''} loading={i === 0 ? 'eager' : 'lazy'} style={screenStyle(p.source === 'card' ? null : p.screen)} />
+        {#if p.caption || p.state === 'waiting' || lookOf(p)}<figcaption>{#if lookOf(p)}<span class="look">{lookOf(p)}</span> {/if}{p.caption ?? ''}{#if p.state === 'waiting'} <em>(waiting for a moderator; only you see it)</em>{/if}</figcaption>{/if}
       </figure>
     {/each}
     {#if slides.length > 1}
@@ -126,6 +130,7 @@
     {#if form?.done}<p class="dim">{form.done}</p>{/if}
     {#if form?.message}<p class="bad">{form.message}</p>{/if}
     <div class="actions">
+      <a class="button primary" href="/upload/v4">{l.kind === 'pack' ? 'Upload a new version' : 'Upload a new revision'}</a>
       {#if l.state === 'public'}
         <form method="POST" action="?/shelf" use:enhance><input type="hidden" name="on" value="0" /><button type="submit">Take off the shelf</button></form>
       {:else if l.state === 'withdrawn'}
@@ -143,15 +148,19 @@
       </form>
     {/if}
     <h4>Pictures</h4>
-    <p class="dim small">Up to 13 of your own, besides the card Explorers draws. Pick one as the cover, or keep the card. Changing pictures never changes a published version.</p>
+    <p class="dim small">Up to 13 of your own, besides the card Explorers draws. Pick one as the cover, or keep the card. A screen (green, amber, mono) puts any picture "in universe" without changing it. Changing pictures never changes a published version.</p>
     <div class="thumbs">
       {#each data.pictures as p (p.id)}
         <div class="thumb">
-          <img src={p.url} alt="" />
+          <img src={p.url} alt="" style={screenStyle(p.source === 'card' ? null : p.screen)} />
           <span class="dim small">{p.source === 'card' ? 'Explorers card' : p.source === 'app' ? 'Drawn by SSE4' : 'Yours'}{p.thing_id ? ` · ${p.thing_id}` : ''}{p.state === 'waiting' ? ' · waiting' : ''}{p.sha256 === data.chosenCover ? ' · cover' : ''}</span>
           <span class="acts">
             {#if !p.thing_id && p.sha256 !== data.chosenCover}<button disabled={busy} onclick={() => sendPictures({ cover: p.source === 'card' ? 'card' : p.sha256 })}>Make cover</button>{/if}
             {#if p.source !== 'card'}<button disabled={busy} onclick={() => sendPictures({ remove: [p.sha256] })}>Remove</button>{/if}
+            <select aria-label="Screen" disabled={busy} value={p.screen ?? 'night'}
+              onchange={(e) => sendPictures({ screens: { [p.source === 'card' ? 'card' : p.sha256]: (e.currentTarget as HTMLSelectElement).value } })}>
+              {#each SCREENS as s (s)}<option value={s}>{SCREEN_WORDS[s]}</option>{/each}
+            </select>
           </span>
         </div>
       {/each}
@@ -159,7 +168,7 @@
     <label>Add pictures (JPEG, PNG or WebP, up to 512 KB and 1200 wide each)
       <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onchange={addFiles} /></label>
     {#if picMsg}<p class="dim">{picMsg}</p>{/if}
-    <p class="dim small">Title, summary and fan setting are edited on each version's page for now; a new file is a new version.</p>
+    <p class="dim small">Title, summary and fan setting are edited on each version's page for now; a new file is a new version: use Upload a new version, with the same pack id and a higher version number.</p>
   </div>
 {/if}
 
@@ -176,6 +185,7 @@
   .prev { left: 6px; } .next { right: 6px; }
   .dots { position: absolute; bottom: 8px; right: 10px; margin: 0; display: flex; gap: 6px; }
   .dots button { width: 9px; height: 9px; border-radius: 50%; border: none; padding: 0; background: rgba(255, 255, 255, 0.45); cursor: pointer; }
+  .look { font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.8; }
   .dots button.on { background: #fff; }
   .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin: 8px 0; }
   .thumb { display: flex; flex-direction: column; gap: 4px; }

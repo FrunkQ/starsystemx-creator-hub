@@ -9,6 +9,9 @@ import { licenceIdOf, effectiveLicence, readBuiltOn, checkBuiltOn, flatBuiltOn }
 import { applyGoes, answerFor, GOES, type GoesTable } from '../src/lib/v4/goes';
 import { contentsOf } from '../src/lib/v4/contents';
 import { cleanHolds, holdsLine } from '../src/lib/v4/holds';
+import { cleanSketch, sketchNodes, sketchCounts } from '../src/lib/v4/sketch';
+import { screenMatrix, screenStyle, cleanScreen, cleanLook } from '../src/lib/v4/screens';
+import { renderCover, DEFAULT_COVER_OPTIONS, systemLayout, tinted, PALETTE } from '../src/lib/cover/generate';
 import { whatItHolds, providesLine, containsOf } from '../src/lib/v4/read';
 import { pictureInfo, pictureProblems } from '../src/lib/v4/picture';
 import { readV4 } from '../src/lib/v4/read';
@@ -364,5 +367,59 @@ describe('what a listing holds (D-113)', () => {
   it("does not count a bundle's files map or contents map as things", () => {
     const c = containsOf({ other: { files: { a: 'a.json', b: 'b.json' }, contents: { 'a.json': {}, 'b.json': {} }, calendar: { id: 'g' } } });
     expect(c).toEqual({ calendars: 1 });
+  });
+});
+
+describe('one picture system (D-113)', () => {
+  const sol = {
+    star: { name: 'Sun', kind: 'G2V' },
+    bodies: [
+      { name: 'Earth', kind: 'planet', a_au: 1, radius_km: 6371 },
+      { name: 'Moon', kind: 'moon', a_au: 0.00257, parent: 'Earth' },
+      { name: 'Jupiter', kind: 'planet', a_au: 5.2, radius_km: 69911 },
+      { name: 'Main belt', kind: 'belt', a_au: 2.7 },
+      { name: 'ISS', kind: 'station', a_au: 1, parent: 'Earth' },
+      { name: 'Oddity', kind: 'wormhole', a_au: 40 },
+      ...Array.from({ length: 300 }, (_, i) => ({ name: 'rock ' + i, kind: 'comet', a_au: 50 + i }))
+    ]
+  };
+  it('cleans a sketch: 200 bodies at most, unknown kinds drawn as planets, moons on their planet', () => {
+    const sk = cleanSketch(sol)!;
+    expect(sk.bodies.length).toBe(200);
+    expect(sk.bodies.find((b) => b.name === 'Oddity')!.kind).toBe('planet');
+    const nodes = sketchNodes(sk);
+    const earth = nodes.find((n) => n.name === 'Earth')!;
+    expect(nodes.find((n) => n.name === 'Moon')!.parent_id).toBe(earth.node_id);
+    expect(nodes.find((n) => n.name === 'ISS')!.role_hint).toBeNull();
+    expect(systemLayout(nodes).centre).toBe('star');
+    expect(sketchCounts(sk).constructs).toBe(1);
+    expect(cleanSketch({ bodies: [] })).toBeNull();
+    expect(cleanSketch('junk')).toBeNull();
+  });
+  it('draws a campaign diagram from its sketch, the same bytes for the same sketch, per screen', () => {
+    const sk = cleanSketch(sol)!;
+    const facts = { title: 'Kestrel Reach', creator: 'Frunk', label: 'explorers.starsystemx.com', url: 'https://explorers.starsystemx.com/l/k', kind: 'system' as const, systems: 1, ...sketchCounts(sk), nodes: sketchNodes(sk) };
+    const a = renderCover(facts, { ...DEFAULT_COVER_OPTIONS, palette: 'green' });
+    const b = renderCover(facts, { ...DEFAULT_COVER_OPTIONS, palette: 'green' });
+    const c = renderCover(facts, { ...DEFAULT_COVER_OPTIONS, palette: 'amber' });
+    expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
+    expect(Buffer.from(a).equals(Buffer.from(c))).toBe(false);
+  });
+  it("puts a photo on the green phosphor by luminance: white is the card's tint, black stays near black", () => {
+    const m = screenMatrix('green').split(' ').map(Number);
+    const apply = (c: number[]) => [0, 1, 2].map((row) => Math.round(255 * (m[row * 5] * c[0] / 255 + m[row * 5 + 1] * c[1] / 255 + m[row * 5 + 2] * c[2] / 255 + m[row * 5 + 4])));
+    expect(apply([255, 255, 255])).toEqual(tinted([255, 255, 255], PALETTE.green));
+    expect(Math.max(...apply([0, 0, 0]))).toBeLessThanOrEqual(12);
+    expect(apply([0, 200, 0])[1]).toBeGreaterThan(apply([200, 0, 0])[1]);
+    expect(screenStyle('green')).toBe('filter: url(#screen-green)');
+    expect(screenStyle('night')).toBe('');
+    expect(screenStyle('pink')).toBe('');
+    expect(cleanScreen('amber')).toBe('amber');
+    expect(cleanScreen('pink')).toBeNull();
+    expect(cleanLook('vector')).toBe('vector');
+    expect(cleanLook('diagram')).toBeNull();
+  });
+  it('counts what a campaign holds for its players too', () => {
+    expect(holdsLine(cleanHolds({ planets: 3, chapters: 4, bookmarks: 1, postcards: 12 }))).toBe('3 planets, 4 chapters, 1 bookmark, 12 postcards');
   });
 });

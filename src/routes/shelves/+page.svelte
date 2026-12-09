@@ -1,5 +1,6 @@
 <script lang="ts">
   import { whatItHolds } from '$lib/v4/read';
+  import { screenStyle } from '$lib/v4/screens';
   import { FAN_WORK_BADGE } from '$lib/fanWork';
   import ItemBadges from '$lib/components/ItemBadges.svelte';
   import { v4Badges, v3Badges } from '$lib/itemBadges';
@@ -54,7 +55,7 @@
 
 {#snippet card(c: any)}
   <a class="card" href={c.href ?? `/v/${c.slug}`}>
-    {#if c.cover}<img class="thumb" src={c.cover} alt="" loading="lazy" />{/if}
+    {#if c.cover}<img class="thumb" src={c.cover} alt="" loading="lazy" style={screenStyle(c.coverScreen)} />{/if}
     <span class="top"><ItemBadges badges={v4Badges(c)} /></span>
     <strong>{c.title}</strong>
     {#if c.summary}<span class="sum">{c.summary}</span>{/if}

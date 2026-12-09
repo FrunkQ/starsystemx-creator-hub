@@ -57,12 +57,13 @@
         <label>Title <input name="title" value={it.title} maxlength={data.limits.title} required /></label>
         <label>Summary <textarea name="summary" maxlength={data.limits.summary} rows="3">{it.summary ?? ''}</textarea></label>
         <label>Unofficial fan work of (leave empty if it is your own setting) <input name="fanSetting" value={it.fan_setting ?? ''} maxlength="60" /></label>
-        <p class="dim small">These belong to the listing. The published file and its SHA-256 never change; a new file is a new version.</p>
+        <p class="dim small">These belong to the listing. The published file and its SHA-256 never change; a new file is a new version (Upload a new version).</p>
         <div class="actions"><button class="primary" type="submit">Save</button><button type="button" onclick={() => (editing = false)}>Cancel</button></div>
       </form>
     {:else}
       <div class="actions">
         <button onclick={() => (editing = true)}>Edit listing</button>
+        <a class="button primary" href="/upload/v4">{it.kind === 'pack' ? 'Upload a new version' : 'Upload a new revision'}</a>
         {#if it.state === 'public'}
           <form method="POST" action="?/shelf" use:enhance><input type="hidden" name="on" value="0" /><button type="submit">Take off the shelf</button></form>
         {:else if it.state === 'withdrawn'}
