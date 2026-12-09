@@ -3049,3 +3049,14 @@ answers for itself; a path with named children is a container, so an unnamed chi
 container goes; a named path with no named children travels whole. `licence.ts` reads the list, the
 copy, share-alike and non-commercial rules and the default from the same file's `licences`. To update:
 copy SSE4's file over whole, never edit the store's copy.
+
+### D-113. A card names what a listing holds, as SSE4 counted it (9 Dec 2026)
+
+Alex: the old store named stars, planets, moons and constructs; "1 calendar, 6 credits, 1 memorial, 8 files,
+1285 contents lists" is not useful, and a memorial is never reused. SSE4 has the kernel and reads every pack
+and campaign whole, so the app sends `holds: {thing: count}` with each pushed file; the store keeps known
+things as sent (`src/lib/v4/holds.ts`, names matching the V3 "contains" pills) in `v4_items.holds`
+(migration 0050), shown only. Without it (web uploads, older rows) a pack's card shows the store's own
+manifest count with PLUMBING left out (files, the bundle's contents map, credits, memorials, In memory, GM
+notes and real data, which are said elsewhere). The thing list is provisional until SSE4 owns it in a
+shared table; then the store copies it whole.

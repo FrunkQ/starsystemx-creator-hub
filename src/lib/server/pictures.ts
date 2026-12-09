@@ -20,6 +20,7 @@ import { sha256Hex } from '$lib/bundle/hash';
 import { renderV4Card, motifOf } from '$lib/cover/v4card';
 import { pictureProblems, MAX_PICTURES } from '$lib/v4/picture';
 import { providesLine } from '$lib/v4/read';
+import { holdsLine } from '$lib/v4/holds';
 import { NO_TABLE } from './v4';
 
 export type PictureState = 'shown' | 'waiting';
@@ -66,8 +67,9 @@ export async function ensureCard(env: HubEnv, sb: Db, listingId: string, label: 
     const keys = [...new Set(rows.map((c) => c.key))];
     const ships = rows.filter((c) => c.key === 'designs').map((c) => ({ name: c.name ?? c.thing_id, size: c.figures?.mass_t ?? c.figures?.mass_kg ?? null }));
     const line = listing.kind === 'campaign'
-      ? `Campaign, revision ${item.revision ?? 1}, ${item.event_count ?? 0} events`
-      : (ships.length ? `${ships.length} ${ships.length === 1 ? 'ship' : 'ships'}${providesLine(item.provides) ? ', ' : ''}` : '') + (providesLine(item.provides) || `${item.pack_id} ${item.pack_version}`);
+      ? holdsLine(item.holds, 4) || `Campaign, revision ${item.revision ?? 1}, ${item.event_count ?? 0} events`
+      : holdsLine(item.holds, 4) ||
+        (ships.length ? `${ships.length} ${ships.length === 1 ? 'ship' : 'ships'}${providesLine(item.provides, 3) ? ', ' : ''}` : '') + (providesLine(item.provides, 3) || `${item.pack_id} ${item.pack_version}`);
     const png = renderV4Card({
       title: listing.title, creator: maker?.display_name ?? maker?.handle ?? null, line, label,
       motif: motifOf(listing.kind, item.pack_kinds ?? [], keys), ships, fan: !!listing.fan_setting

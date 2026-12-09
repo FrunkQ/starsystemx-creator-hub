@@ -8,6 +8,8 @@ import { gunzipSync } from 'node:zlib';
 import { licenceIdOf, effectiveLicence, readBuiltOn, checkBuiltOn, flatBuiltOn } from '../src/lib/v4/licence';
 import { applyGoes, answerFor, GOES, type GoesTable } from '../src/lib/v4/goes';
 import { contentsOf } from '../src/lib/v4/contents';
+import { cleanHolds, holdsLine } from '../src/lib/v4/holds';
+import { whatItHolds, providesLine, containsOf } from '../src/lib/v4/read';
 import { pictureInfo, pictureProblems } from '../src/lib/v4/picture';
 import { readV4 } from '../src/lib/v4/read';
 import { isAppApi, isAppOrigin, appCors } from '../src/lib/server/cors';
@@ -340,5 +342,27 @@ describe('the store card (D-111)', () => {
     const a = renderV4Card(facts), b = renderV4Card(facts);
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
     expect(pictureInfo(a)).toEqual({ mime: 'image/png', width: 1200, height: 630 });
+  });
+});
+
+describe('what a listing holds (D-113)', () => {
+  it('keeps only known things with whole counts, and names them in plain words', () => {
+    const h = cleanHolds({ planets: 8, moons: 214, stars: 1, wormholes: 3, people: 801.5, craft: -1, ships: '9', flight_logs: 1285 });
+    expect(h).toEqual({ planets: 8, moons: 214, stars: 1, flight_logs: 1285 });
+    expect(holdsLine(h)).toBe('1 star, 8 planets, 214 moons, 1,285 flight logs');
+    expect(cleanHolds({ nothing: 1 })).toBeNull();
+    expect(cleanHolds([1, 2])).toBeNull();
+  });
+  it("never shows a pack's plumbing: Sol today's old card line", () => {
+    const old = { calendars: 1, crews: 1, credit: 6, memorials: 1, in_memory: 1, files: 8, contents: 1285 };
+    const line = providesLine(old);
+    expect(line).not.toMatch(/credit|memorial|in memory|file|contents/);
+    expect(line).toBe('1 calendar, 1 crew');
+    expect(whatItHolds({ kind: 'pack', provides: old, holds: { people: 801, stations: 16, craft: 13 } })).toBe('16 stations, 13 craft, 801 people');
+    expect(whatItHolds({ kind: 'campaign', provides: { gm_notes: 1 } })).toBe('');
+  });
+  it("does not count a bundle's files map or contents map as things", () => {
+    const c = containsOf({ other: { files: { a: 'a.json', b: 'b.json' }, contents: { 'a.json': {}, 'b.json': {} }, calendar: { id: 'g' } } });
+    expect(c).toEqual({ calendars: 1 });
   });
 });

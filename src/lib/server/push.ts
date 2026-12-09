@@ -20,6 +20,7 @@ import { contentsOf, type ContentRow } from '$lib/v4/contents';
 import { licenceIdOf, checkBuiltOn, flatBuiltOn, DEFAULT_LICENCE, LICENCE_IDS, type LicenceId, type ServedSource } from '$lib/v4/licence';
 import { pictureProblems, MAX_PICTURES } from '$lib/v4/picture';
 import { aboutOf } from '$lib/v4/packLabel';
+import { cleanHolds } from '$lib/v4/holds';
 import { cleanSetting } from '$lib/fanWork';
 import { sha256Hex } from '$lib/bundle/hash';
 import * as audit from './audit';
@@ -34,7 +35,8 @@ export const MAX_PUSH_FILES = 8;
 export const MAX_PUSH_BYTES = 64 * 1024 * 1024;
 export const PUSH_DAYS = 7;
 
-export interface PushFileIn { name: string; bytes: Uint8Array; fingerprint: string | null }
+/** `holds`: what the file holds as SSE4 counted it, `{thing: count}` (holds.ts, D-113). */
+export interface PushFileIn { name: string; bytes: Uint8Array; fingerprint: string | null; holds?: unknown }
 export interface PushListingIn { title?: unknown; summary?: unknown; licence?: unknown; fanSetting?: unknown; whatChanged?: unknown }
 export interface PushPictureIn { bytes: Uint8Array; mime: unknown; for?: unknown; caption?: unknown; cover?: unknown; file?: unknown; auto?: unknown }
 
@@ -175,6 +177,7 @@ export async function stagePush(
       attestation_text_version: input.attestationVersion, attested_at: now, created_at: now, updated_at: now
     };
     let fingerprint: string | null = null;
+    const holds = cleanHolds(x.f.holds);
     let licenceId: LicenceId | null;
     let listing: StagedFile['listing'];
     let contents: ContentRow[] = [];
@@ -252,7 +255,7 @@ export async function stagePush(
     const row = item.kind === 'pack' ? packRow(item, base, out.slug!) : campaignRow(item, base, out.slug!);
     staged[x.index] = {
       name: out.name, listing, contents,
-      row: { ...row, ...(fingerprint ? { pack_fingerprint: fingerprint } : {}), licence_id: licenceId, built_on: item.builtOn },
+      row: { ...row, ...(fingerprint ? { pack_fingerprint: fingerprint } : {}), ...(holds ? { holds } : {}), licence_id: licenceId, built_on: item.builtOn },
       preview: out
     };
     allContents[x.index] = contents;

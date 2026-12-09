@@ -543,6 +543,8 @@ export type V4ItemRow = {
   kernel_range: string | null;
   requires: { id: string; range: string }[];
   provides: Record<string, number>;
+  /** What SSE4 counted it holds (0050, D-113); absent before the migration runs. */
+  holds?: Record<string, number> | null;
   universe_root: string | null;
   state_hash: string | null;
   event_count: number | null;

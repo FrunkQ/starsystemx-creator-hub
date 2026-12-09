@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.79.0 - 2026-12-09
+
+**SSE4 cards say what's inside.** A card used to list a pack's plumbing ("6 credits, 8 files, 1285
+contents lists"). Now it names what people browse for: stars, planets, moons, ships, stations, parts,
+people and so on, as SSE4 counts them when it publishes. Until a pack is published again from SSE4,
+its card shows what Explorers can count itself, with files, credits and the In memory lists left out.
+The "contains" filter finds V3 maps and SSE4 listings alike. Needs database change 0050 to keep SSE4's
+counts; until it runs, cards show Explorers' own count.
+
 ## 0.78.1 - 2026-12-09
 
 **Publishing follows SSE4's final rules for what leaves a campaign.** Explorers now uses SSE4's own

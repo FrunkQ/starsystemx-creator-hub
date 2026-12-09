@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { providesLine } from '$lib/v4/read';
+  import { whatItHolds } from '$lib/v4/read';
   import { fanWorkNotice } from '$lib/fanWork';
   import { sse4OpenUrl } from '$lib/addresses';
   import { enhance } from '$app/forms';
@@ -88,7 +88,7 @@
   {#if it.kind === 'pack'}
     <dt>Pack</dt><dd class="mono">{it.pack_id} {it.pack_version}</dd>
     <dt>Kind</dt><dd>{it.pack_kinds.join(', ')}{#if it.fictional} · <strong>fictional physics</strong>: its results are marked fictional wherever they are used{/if}</dd>
-    <dt>Provides</dt><dd>{providesLine(it.provides) || 'nothing listed'}</dd>
+    <dt>Holds</dt><dd>{whatItHolds(it, 99) || 'nothing listed'}</dd>
     <dt>Needs</dt><dd>{#if it.requires.length}{#each it.requires as r, i (r.id)}<span class="mono">{r.id} {r.range}</span>{i < it.requires.length - 1 ? ', ' : ''}{/each}{:else}no other packs{/if}</dd>
     <dt>Kernel</dt><dd class="mono">{it.kernel_range}</dd>
     <dt>Licence</dt><dd>{it.licence}</dd>
