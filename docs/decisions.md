@@ -3012,3 +3012,31 @@ under a by-id key with its name, and figures from `about.figures` for designs an
 pictures** are checked from their own bytes (JPEG, PNG or WebP, 512 KB, 1200 wide), served at
 `/api/v4/picture/<sha256>` only while a visible listing shows them. **Ask for removal** files a
 request; the owner alone removes or declines, on the reports page. Removed is a state; nothing is deleted.
+
+### D-111. Every SSE4 listing has an image: the store's card, SSE4's auto cover, the maker's gallery
+
+The owner, 9 Dec 2026 13:15 UTC: "we do need 'an image' explorers had a cool 'system image' we can copy
+that and also add 'mini ships' or symbology for more esoteric packs. Let them also upload gallery
+photos - their own images - they can use one or an autogen as a cover. and multiple images can
+slideshow on detailed look". Split agreed with the app thread the same hour.
+
+- **The store's card** (`cover/v4card.ts`), drawn here in the V3 cover's raster, for every listing:
+  title, maker, what it holds, and a motif by content (a fleet of ship silhouettes sized by published
+  mass for a pack with designs, a star with orbits for a campaign, an atom for physics, a hex grid and
+  a die for rules, swatches for looks, stars otherwise). Deterministic; approved on arrival as the
+  hub's own drawing (D-21). Kept as the listing's picture with source `card`, drawn again when the
+  newest version changes, and drawn lazily on first look for listings published before.
+- **SSE4's auto cover**: the app draws the real picture (the campaign's system, the ships from their
+  designs) and sends it with `"auto": true` (source `app`); per-ship shots carry `"for"`.
+- **The maker's gallery**: up to 13 pictures besides the card; one (theirs, the app's or the card)
+  is the cover. Changed at any time without a new version: `POST /api/v4/listing/<slug>/pictures`
+  (app and page), and on the listing page.
+- **Every uploaded picture goes through the one review ledger** (ledger.ts): bytes in the assets
+  bucket under their hash, served by `/asset/<hash>` only once approved, trusted makers' approved
+  on arrival and still listed for review (D-78), a banned hash refused at the door. App renders are
+  reviewed too: the store cannot tell them from any other bytes. Answers say per picture `shown`
+  or `waiting`. A visitor sees the chosen cover once approved, else the card.
+- **The detailed page** shows the cover and listing pictures as a slideshow; shelf cards show the cover.
+- Migration 0049: `v4_listing_pictures.source`; `asset_refcount` counts listing pictures, so
+  deleting a V3 map that shares bytes can never delete a listing's picture; `v4_release_push` writes
+  the source. The `/api/v4/picture/<sha>` route of 0.77.0 is gone (nothing used it yet).

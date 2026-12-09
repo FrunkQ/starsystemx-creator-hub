@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.78.0 - 2026-12-09
+
+**Every SSE4 page has a picture.** Explorers now draws a card for every SSE4 pack and campaign page,
+in the style of the V3 system pictures: a little fleet for a ship pack, a star and its orbits for a
+campaign, and a symbol for physics, rules and looks. SSE4 will send its own richer picture too, and
+makers can add their own photos, pick any of them (or the card) as the cover, and change them at any
+time without a new version. A page's pictures play as a slideshow, and shelf cards show the cover.
+Photos show once a moderator has looked, as for V3 maps; trusted makers' show at once. Needs database
+change 0049 for the card and the picture source; until it runs, pages simply show no card.
+
 ## 0.77.0 - 2026-12-09
 
 **One page per pack and per campaign, and publishing straight from SSE4.** Every pack now has one

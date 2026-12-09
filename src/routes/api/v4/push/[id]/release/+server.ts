@@ -12,7 +12,7 @@ export const POST: RequestHandler = async ({ params, platform, locals, url }) =>
   const blocked = whyNotContributing(locals.viewer);
   if (blocked) return json({ ok: false, code: 'sign-in', message: blocked }, { status: 401 });
   const sb = db(env);
-  const r = await releasePush(sb, locals.viewer!, params.id, (await loadSite(sb, url)).url);
+  const r = await releasePush(env, sb, locals.viewer!, params.id, (await loadSite(sb, url)).url);
   if (!r.ok) {
     const { status, ...rest } = r;
     return json(rest, { status });

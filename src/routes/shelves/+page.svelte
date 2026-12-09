@@ -54,6 +54,7 @@
 
 {#snippet card(c: any)}
   <a class="card" href={c.href ?? `/v/${c.slug}`}>
+    {#if c.cover}<img class="thumb" src={c.cover} alt="" loading="lazy" />{/if}
     <span class="top"><ItemBadges badges={v4Badges(c)} /></span>
     <strong>{c.title}</strong>
     {#if c.summary}<span class="sum">{c.summary}</span>{/if}
@@ -128,4 +129,5 @@
   .sum { color: var(--ink-dim); font-size: 0.92rem; }
   .meta { color: var(--ink-faint); font-size: 0.85rem; font-family: var(--font-mono); overflow-wrap: anywhere; }
   .fan { font-size: 0.85rem; color: var(--ink-dim); }
+  .thumb { width: 100%; aspect-ratio: 1200 / 630; object-fit: cover; border-radius: 4px; margin-bottom: 6px; }
 </style>

@@ -189,11 +189,12 @@ function fakeEnv(tables: Record<string, Row[] | 'missing'>) {
     }
   } as never;
   const objects = new Map<string, Uint8Array>();
-  const env = { HUB_BUNDLES: {
+  const bucket = {
     head: async (k: string) => (objects.has(k) ? {} : null),
     put: async (k: string, v: Uint8Array) => { objects.set(k, v); },
     get: async (k: string) => (objects.has(k) ? { text: async () => new TextDecoder().decode(objects.get(k)) } : null)
-  } } as never;
+  };
+  const env = { HUB_BUNDLES: bucket, HUB_ASSETS: bucket } as never;
   return { sb, env, inserted, objects };
 }
 
@@ -250,6 +251,8 @@ describe('stagePush checks the push as a whole (PH2)', () => {
       expect.objectContaining({ file: 0, cover: true, width: 800 }),
       expect.objectContaining({ file: 1, thing_id: 'ada.rocinante', cover: false })
     ]);
+    // Stored in the assets bucket the review page reads; neither is shown until a moderator looks (D-111).
+    expect(r.ok && r.pictures.map((p) => p.state)).toEqual(['waiting', 'waiting']);
   });
 
   it('a second push of the same campaign id is the next revision on the same listing', async () => {
@@ -281,6 +284,19 @@ describe('stagePush checks the push as a whole (PH2)', () => {
     expect(r3.problems.join()).toMatch(/not a licence on the list/);
   });
 
+  it('refuses a picture whose bytes a moderator refused before, and shows a trusted maker\'s at once', async () => {
+    const bannedPng = png(300, 200);
+    const { createHash } = await import('node:crypto');
+    const sha = createHash('sha256').update(bannedPng).digest('hex');
+    const e = fakeEnv({ v4_pushes: [], v4_items: [], v4_listings: [], v4_pack_ids: [], v4_pack_versions: [], assets: [{ sha256: sha, review_state: 'banned' }] });
+    const r = await stagePush(e.env, e.sb, ada, base([{ name: 'y.json', bytes: enc(yards()) }], { pictures: [{ bytes: bannedPng, mime: 'image/png' }] }));
+    expect(r.ok).toBe(false);
+    expect(r.problems.join()).toMatch(/refused those exact bytes/);
+    const t = fakeEnv({ v4_pushes: [], v4_items: [], v4_listings: [], v4_pack_ids: [], v4_pack_versions: [], creators: [{ id: 'ada', trusted: true }] });
+    const r2 = await stagePush(t.env, t.sb, ada, base([{ name: 'y.json', bytes: enc(yards()) }], { pictures: [{ bytes: png(300, 200), mime: 'image/png', auto: true, cover: true }] }));
+    expect(r2.ok && r2.pictures).toEqual([expect.objectContaining({ state: 'shown', auto: true, cover: true })]);
+  });
+
   it('says plainly when the database change has not run, before doing any work', async () => {
     const { sb, env, objects } = fakeEnv({ v4_pushes: 'missing' });
     const r = await stagePush(env, sb, ada, base([{ name: 'y.json', bytes: enc(yards()) }]));
@@ -294,5 +310,21 @@ describe('stagePush checks the push as a whole (PH2)', () => {
     expect(await stagePush(env, sb, ada, base(nine))).toMatchObject({ ok: false, code: 'too-many' });
     expect(fromBase64('!!!')).toBeNull();
     expect(fromBase64(btoa('hi'))).toEqual(new TextEncoder().encode('hi'));
+  });
+});
+
+describe('the store card (D-111)', () => {
+  it('picks a motif from what the listing holds and draws the same bytes for the same facts', async () => {
+    const { motifOf, renderV4Card } = await import('../src/lib/cover/v4card');
+    expect(motifOf('campaign', [], [])).toBe('campaign');
+    expect(motifOf('pack', ['universe'], ['designs', 'palette'])).toBe('ships');
+    expect(motifOf('pack', ['physics'], ['flows'])).toBe('physics');
+    expect(motifOf('pack', ['game-system'], [])).toBe('rules');
+    expect(motifOf('pack', ['presentation'], [])).toBe('looks');
+    expect(motifOf('pack', ['universe'], ['places'])).toBe('stars');
+    const facts = { title: 'Ada Yards', creator: 'Ada', line: '2 ships', label: 'explorers.test', motif: 'ships' as const, ships: [{ name: 'Rocinante', size: 450 }, { name: 'Skiff', size: null }], fan: false };
+    const a = renderV4Card(facts), b = renderV4Card(facts);
+    expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
+    expect(pictureInfo(a)).toEqual({ mime: 'image/png', width: 1200, height: 630 });
   });
 });

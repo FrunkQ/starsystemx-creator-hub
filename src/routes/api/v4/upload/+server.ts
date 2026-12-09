@@ -45,7 +45,7 @@ export const POST: RequestHandler = async ({ request, platform, locals, url }) =
     maxBytes: gates.max_bundle_bytes, attestationVersion: ATTESTATION_TEXT_VERSION, siteUrl
   });
   if (staged.ok) {
-    const released = await releasePush(sb, viewer!, staged.push.id, siteUrl);
+    const released = await releasePush(env, sb, viewer!, staged.push.id, siteUrl);
     if (!released.ok) return json({ ok: false, code: released.code, message: released.message }, { status: released.status });
     const first = released.items[0];
     return json({ ok: true, slug: first?.slug, listing: first?.listing, kind: staged.items[0]?.kind });

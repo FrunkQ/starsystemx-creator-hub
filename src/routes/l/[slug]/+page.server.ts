@@ -9,15 +9,20 @@ import { loadListing, pictureUrl, askForRemoval, setListingShelf } from '$lib/se
 import { isServed } from '$lib/server/v4';
 import { providesLine } from '$lib/v4/read';
 import * as audit from '$lib/server/audit';
+import { ensureCard } from '$lib/server/pictures';
 
 export const load: PageServerLoad = async ({ platform, params, locals, url }) => {
   const env = platform?.env;
   if (!env?.SUPABASE_URL) throw error(500, 'not configured');
   const sb = db(env);
   const staff = isStaff(locals.viewer);
-  const view = await loadListing(sb, params.slug, locals.viewer, staff);
+  let view = await loadListing(sb, params.slug, locals.viewer, staff);
   if (!view) throw error(404, 'Not found');
   const site = await loadSite(sb, url);
+  // A listing published before cards existed gets its card on first look (D-111).
+  if (!view.provisional && !view.pictures.some((p) => p.source === 'card') && await ensureCard(env, sb, view.listing.id, new URL(site.url).host)) {
+    view = (await loadListing(sb, params.slug, locals.viewer, staff)) ?? view;
+  }
   const mine = locals.viewer?.id === view.listing.creator_id;
   // Ships first, then parts, then everything else by key.
   const rank = (k: string) => (k === 'designs' ? 0 : k === 'palette' ? 1 : 2);
@@ -25,7 +30,9 @@ export const load: PageServerLoad = async ({ platform, params, locals, url }) =>
   return {
     view: { ...view, contents },
     mine, staff, signedIn: !!locals.viewer,
-    cover: view.listing.cover_sha256 ? pictureUrl(site.url, view.listing.cover_sha256) : null,
+    cover: view.cover ? pictureUrl(site.url, view.cover) : null,
+    coverSha: view.cover,
+    chosenCover: view.listing.cover_sha256,
     pictures: view.pictures.map((p) => ({ ...p, url: pictureUrl(site.url, p.sha256) })),
     newestLine: view.newest?.kind === 'pack' ? providesLine(view.newest.provides) : null,
     served: view.items.filter((i) => isServed(i.state)).map((i) => i.slug),

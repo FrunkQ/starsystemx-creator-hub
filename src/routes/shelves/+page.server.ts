@@ -8,6 +8,7 @@ import { SHELVES, shelfOf, cleanContains, containsLabel, CONTAINS } from '$lib/v
 import { tolerantSelect } from '$lib/server/tolerant';
 import { CARD_COLUMNS, CARD_OPTIONAL, orderCards, type CardRow } from '$lib/server/cards';
 import { V3_CONTAINS, V3_SHELF_SIZE, cleanSearch, matchesSearch } from '$lib/shelves';
+import * as ledger from '$lib/server/ledger';
 
 export const load: PageServerLoad = async ({ platform, setHeaders, url }) => {
   const env = platform?.env;
@@ -29,11 +30,13 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url }) => {
   const all = (data ?? []) as unknown as (V4Card & { listing_id?: string | null; revision?: number | null })[];
   const listingIds = [...new Set(all.map((r) => r.listing_id).filter((x): x is string => !!x))];
   const { data: listingRows } = listingIds.length
-    ? await sb.from('v4_listings').select('id, slug, state, title, summary').in('id', listingIds)
+    ? await sb.from('v4_listings').select('id, slug, state, title, summary, cover_sha256').in('id', listingIds)
     : { data: [] };
   const listingOf = new Map((listingRows ?? []).map((l) => [l.id, l]));
+  // A listing's cover on its card, only once the review ledger has approved it (D-111).
+  const shownCovers = await ledger.approvedOnly(sb, (listingRows ?? []).map((l) => l.cover_sha256).filter((x): x is string => !!x)).catch(() => new Set<string>());
   const seen = new Set<string>();
-  const rows: (V4Card & { href: string; revision?: number | null })[] = [];
+  const rows: (V4Card & { href: string; revision?: number | null; cover: string | null })[] = [];
   for (const r of all) {
     const l = r.listing_id ? listingOf.get(r.listing_id) : undefined;
     if (l && l.state !== 'public') continue; // its maker took the whole listing off the shelf
@@ -41,7 +44,8 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url }) => {
     if (seen.has(key)) continue;
     seen.add(key);
     const href = l ? '/l/' + l.slug : r.kind === 'pack' && r.pack_id ? '/l/' + r.pack_id : '/v/' + r.slug;
-    rows.push({ ...r, title: l?.title ?? r.title, summary: l?.summary ?? r.summary, href });
+    const cover = l?.cover_sha256 && shownCovers.has(l.cover_sha256) ? '/asset/' + l.cover_sha256 : null;
+    rows.push({ ...r, title: l?.title ?? r.title, summary: l?.summary ?? r.summary, href, cover });
   }
   const ids = [...new Set(rows.map((r) => r.creator_id))];
   const { data: people } = ids.length ? await sb.from('creators').select('id, handle, display_name').in('id', ids) : { data: [] };

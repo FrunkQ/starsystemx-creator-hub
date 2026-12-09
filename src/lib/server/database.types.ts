@@ -626,6 +626,8 @@ export type V4ListingPictureRow = {
   thing_id: string | null;
   caption: string | null;
   position: number;
+  /** 0049: 'upload' (the maker's own), 'app' (drawn by SSE4), 'card' (drawn by the store). */
+  source?: 'upload' | 'app' | 'card';
   created_at: string;
 };
 

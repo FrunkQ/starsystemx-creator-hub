@@ -18,11 +18,13 @@ import type { Viewer } from './auth';
 import { readV4, type PackSummary, type CampaignSummary } from '$lib/v4/read';
 import { contentsOf, type ContentRow } from '$lib/v4/contents';
 import { licenceIdOf, checkBuiltOn, flatBuiltOn, DEFAULT_LICENCE, LICENCE_IDS, type LicenceId, type ServedSource } from '$lib/v4/licence';
-import { pictureProblems, MAX_PICTURES, PICTURE_TYPES } from '$lib/v4/picture';
+import { pictureProblems, MAX_PICTURES } from '$lib/v4/picture';
 import { aboutOf } from '$lib/v4/packLabel';
 import { cleanSetting } from '$lib/fanWork';
 import { sha256Hex } from '$lib/bundle/hash';
 import * as audit from './audit';
+import * as ledger from './ledger';
+import { storePicture, isTrusted, stateOf, ensureCard, type PictureState } from './pictures';
 import {
   v4Key, packSlug, packRefusal, cleanFingerprint, linkCampaignPacks, packRow, campaignRow, isServed, ID_TAKEN, NO_TABLE,
   TITLE_MAX, SUMMARY_MAX, type Base
@@ -31,11 +33,10 @@ import {
 export const MAX_PUSH_FILES = 8;
 export const MAX_PUSH_BYTES = 64 * 1024 * 1024;
 export const PUSH_DAYS = 7;
-export const pictureKey = (sha256: string) => `v4/pictures/${sha256}`;
 
 export interface PushFileIn { name: string; bytes: Uint8Array; fingerprint: string | null }
 export interface PushListingIn { title?: unknown; summary?: unknown; licence?: unknown; fanSetting?: unknown; whatChanged?: unknown }
-export interface PushPictureIn { bytes: Uint8Array; mime: unknown; for?: unknown; caption?: unknown; cover?: unknown; file?: unknown }
+export interface PushPictureIn { bytes: Uint8Array; mime: unknown; for?: unknown; caption?: unknown; cover?: unknown; file?: unknown; auto?: unknown }
 
 /** What the app shows for each file: the page as it will appear. */
 export interface PushItem {
@@ -43,8 +44,10 @@ export interface PushItem {
   packId?: string; version?: string; revision?: number; licence?: string | null; problems: string[]; warnings: string[];
 }
 export interface PushState { id: string; expiresAt: string; state: string }
+/** Each picture of a push, as the app shows it: shown at once, or waiting for a moderator (D-111). */
+export interface PushPictureOut { sha256: string; file: number; for: string | null; cover: boolean; auto: boolean; state: PictureState }
 export type StageResult =
-  | { ok: true; push: PushState; items: PushItem[]; problems: [] }
+  | { ok: true; push: PushState; items: PushItem[]; pictures: PushPictureOut[]; problems: [] }
   | { ok: false; status: number; code: string; message: string; push: null; items: PushItem[]; problems: string[] };
 
 /** One staged file, as kept in v4_pushes.files and read by v4_release_push. */
@@ -259,9 +262,10 @@ export async function stagePush(
     }
   }
 
-  // LISTING PICTURES, checked from their own bytes.
+  // LISTING PICTURES, checked from their own bytes, and against the review ledger (D-111).
   const pictureProblemsAll: string[] = [];
   const pictures: Record<string, unknown>[] = [];
+  const toStore: { sha256: string; bytes: Uint8Array; mime: string }[] = [];
   let coverSet = false;
   for (let i = 0; i < input.pictures.length; i++) {
     const p = input.pictures[i];
@@ -276,19 +280,25 @@ export async function stagePush(
     const sha256 = await sha256Hex(p.bytes);
     const cover = !coverSet && p.cover === true && !forId;
     if (cover) coverSet = true;
-    pictures.push({ file, sha256, mime: info.mime, width: info.width, height: info.height, bytes: p.bytes.length, thing_id: forId, caption: clean(p.caption, 200) || null, cover, position: i });
-    if (!(await env.HUB_BUNDLES.head(pictureKey(sha256)))) {
-      await env.HUB_BUNDLES.put(pictureKey(sha256), p.bytes as unknown as ArrayBuffer, { httpMetadata: { contentType: info.mime }, sha256 });
-    }
+    pictures.push({ file, sha256, mime: info.mime, width: info.width, height: info.height, bytes: p.bytes.length, thing_id: forId, caption: clean(p.caption, 200) || null, cover, auto: p.auto === true, position: i });
+    toStore.push({ sha256, bytes: p.bytes, mime: info.mime });
   }
-  // No picture marked as the cover: the first one for the listing itself is.
-  if (!coverSet) { const firstOwn = pictures.find((p) => !p.thing_id); if (firstOwn) firstOwn.cover = true; }
+  const known = await ledger.lookup(sb, toStore.map((t) => t.sha256)).catch(() => new Map<string, ledger.ReviewState>());
+  toStore.forEach((t, i) => { if (known.get(t.sha256) === 'banned') pictureProblemsAll.push(`Picture ${i + 1}: a moderator has refused those exact bytes before.`); });
+  // No picture marked as the cover: the listing keeps its current cover, or the store's card.
 
   const problems = [...items.flatMap((it) => it.problems.map((m) => `${it.name}: ${m}`)), ...pictureProblemsAll];
   if (problems.length) {
     return fail(400, 'problems', 'Nothing was published. ' + (problems.length === 1 ? 'One thing needs fixing first.' : `${problems.length} things need fixing first.`), items, problems);
   }
 
+  // Stored now, by hash, in the assets bucket; served only once the ledger approves them (registered at release).
+  for (const t of toStore) await storePicture(env, t.sha256, t.bytes, t.mime);
+  const trusted = await isTrusted(sb, viewer.id);
+  const pictureOut: PushPictureOut[] = pictures.map((p) => ({
+    sha256: p.sha256 as string, file: p.file as number, for: p.thing_id as string | null, cover: p.cover as boolean, auto: p.auto as boolean,
+    state: stateOf(known, p.sha256 as string, trusted)
+  }));
   const id = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + PUSH_DAYS * 864e5).toISOString();
   const { error } = await sb.from('v4_pushes').insert({
@@ -296,7 +306,7 @@ export async function stagePush(
     listing: { ...listingIn, fan: listingIn.fan }, created_at: now, expires_at: expiresAt
   });
   if (error) throw new Error('could not stage the push: ' + error.message);
-  return { ok: true, push: { id, expiresAt, state: 'staged' }, items, problems: [] };
+  return { ok: true, push: { id, expiresAt, state: 'staged' }, items, pictures: pictureOut, problems: [] };
 }
 
 export type ReleaseResult =
@@ -304,7 +314,7 @@ export type ReleaseResult =
   | { ok: false; status: number; code: string; message: string };
 
 /** Make every file of a staged push public, or none (0048's v4_release_push). */
-export async function releasePush(sb: Db, viewer: Viewer, pushId: string, siteUrl: string): Promise<ReleaseResult> {
+export async function releasePush(env: HubEnv, sb: Db, viewer: Viewer, pushId: string, siteUrl: string): Promise<ReleaseResult> {
   if (!/^[0-9a-f-]{36}$/i.test(pushId)) return { ok: false, status: 404, code: 'not-found', message: 'There is no such push.' };
   const { data, error } = await sb.rpc('v4_release_push', { p_push: pushId, p_creator: viewer.id });
   if (error) {
@@ -319,7 +329,15 @@ export async function releasePush(sb: Db, viewer: Viewer, pushId: string, siteUr
   const out = (data ?? []) as { item_id: string; slug: string; listing_id: string; revision: number | null }[];
   const { data: listings } = await sb.from('v4_listings').select('id, slug').in('id', out.map((o) => o.listing_id));
   const slugOf = new Map((listings ?? []).map((l) => [l.id, l.slug]));
-  const { data: push } = await sb.from('v4_pushes').select('expires_at, files').eq('id', pushId).maybeSingle();
+  const { data: push } = await sb.from('v4_pushes').select('expires_at, files, pictures').eq('id', pushId).maybeSingle();
+  // The pictures enter the review ledger now that they are public (trusted makers' are approved on
+  // arrival, D-78), and every listing touched gets its card drawn again from its newest version.
+  const pics = ((push?.pictures ?? []) as { sha256: string; mime: string; bytes: number }[]);
+  if (pics.length) {
+    await ledger.registerNovel(sb, pics.map((p) => ({ sha256: p.sha256, kind: 'image' as const, byte_size: p.bytes, mime: p.mime })), false, await isTrusted(sb, viewer.id));
+  }
+  const label = new URL(siteUrl).host;
+  for (const lid of [...new Set(out.map((o) => o.listing_id))]) await ensureCard(env, sb, lid, label);
   const bytes = ((push?.files ?? []) as StagedFile[]).reduce((n, f) => n + (f.row?.byte_size ?? 0), 0);
   // One push counts once against the daily allowance (gates.ts reads upload_events).
   await sb.from('upload_events').insert({
@@ -343,4 +361,3 @@ export async function readPush(sb: Db, viewer: Viewer, pushId: string):
   return { ok: true, push: { id: data.id, expiresAt: data.expires_at, state: lapsed ? 'lapsed' : data.state }, items: ((data.files ?? []) as StagedFile[]).map((f) => f.preview) };
 }
 
-export const PICTURE_EXT = PICTURE_TYPES;

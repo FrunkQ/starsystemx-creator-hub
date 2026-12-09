@@ -7,15 +7,20 @@ import { preflight } from '$lib/server/cors';
 import { loadSite } from '$lib/server/site';
 import { loadListing, pictureUrl } from '$lib/server/listing';
 import { isServed } from '$lib/server/v4';
+import { ensureCard } from '$lib/server/pictures';
 
 export const GET: RequestHandler = async ({ platform, params, url, setHeaders }) => {
   const env = platform?.env;
   if (!env?.SUPABASE_URL) return json({ ok: false, message: 'not configured' }, { status: 500 });
   const sb = db(env);
-  const view = await loadListing(sb, params.slug, null, false);
+  let view = await loadListing(sb, params.slug, null, false);
   if (!view) return json({ ok: false, message: 'not found' }, { status: 404 });
   const site = await loadSite(sb, url);
-  const { listing } = view;
+  // A listing published before cards existed gets its card on first look (D-111).
+  if (!view.provisional && !view.pictures.some((p) => p.source === 'card') && await ensureCard(env, sb, view.listing.id, new URL(site.url).host)) {
+    view = (await loadListing(sb, params.slug, null, false)) ?? view;
+  }
+  const listing = view.listing;
   setHeaders({ 'cache-control': 'public, max-age=60' });
   return json({
     ok: true,
@@ -27,8 +32,8 @@ export const GET: RequestHandler = async ({ platform, params, url, setHeaders })
     licence: view.licence,
     fanSetting: listing.fan_setting,
     creator: view.maker ? { name: view.maker.display_name ?? view.maker.handle, handle: view.maker.handle } : null,
-    cover: listing.cover_sha256 ? pictureUrl(site.url, listing.cover_sha256) : null,
-    pictures: view.pictures.map((p) => ({ url: pictureUrl(site.url, p.sha256), mime: p.mime, width: p.width, height: p.height, for: p.thing_id, caption: p.caption })),
+    cover: view.cover ? pictureUrl(site.url, view.cover) : null,
+    pictures: view.pictures.map((p) => ({ url: pictureUrl(site.url, p.sha256), sha256: p.sha256, source: p.source, cover: p.sha256 === view!.cover, mime: p.mime, width: p.width, height: p.height, for: p.thing_id, caption: p.caption })),
     newest: view.newest ? view.newest.slug : null,
     items: view.items.filter((i) => isServed(i.state)).map((i) => ({
       slug: i.slug, version: i.pack_version, revision: i.revision ?? null, sha256: i.sha256, byteSize: i.byte_size,
