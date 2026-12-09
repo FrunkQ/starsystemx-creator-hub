@@ -23,6 +23,35 @@
   let busy = $state(false);
   let result = $state<any>(null);
 
+  // AN SSE4 FILE (D-114): spotted here only to fill the form in for its maker (Alex 9 Dec: "fill in
+  // the title, etc automagically from info in the pack"). The server decides what the file is.
+  let v4File = $state<{ what: string; licence: string | null } | null>(null);
+  let title = $state('');
+  let summary = $state('');
+  async function look(f: File | null) {
+    v4File = null; title = ''; summary = '';
+    if (!f || f.size > 64 * 1024 * 1024) return;
+    try {
+      const head = new Uint8Array(await f.slice(0, 2).arrayBuffer());
+      const gz = head[0] === 0x1f && head[1] === 0x8b;
+      const text = gz ? await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text() : await f.text();
+      const d = JSON.parse(text);
+      const about = d?.about && typeof d.about === 'object' ? d.about : (d?.provides?.other?.about ?? {});
+      if (typeof d?.format === 'string' && d.format.startsWith('sse.pack')) {
+        v4File = { what: `SSE4 pack ${d.id ?? ''} ${d.version ?? ''}`.trim(), licence: typeof d.licence === 'string' ? d.licence : null };
+        title = String(about.title ?? about.label ?? d.title ?? d.id ?? '').slice(0, 120);
+        summary = String(about.summary ?? d.summary ?? '').slice(0, 400);
+      } else if (typeof d?.schema === 'string' && d.schema.startsWith('sse.campaign-save/')) {
+        v4File = { what: 'SSE4 campaign', licence: typeof d.licence === 'string' ? d.licence : null };
+        title = String(d.title ?? '').slice(0, 120);
+        summary = String(d.summary ?? '').slice(0, 400);
+      }
+    } catch {
+      // Not readable here: the server reads it and says what it is.
+    }
+  }
+  $effect(() => { look(file); });
+
   async function submit(e: Event) {
     e.preventDefault();
     if (!file) return;
@@ -37,6 +66,8 @@
     if (confirmStale) body.set('confirmStale', 'on');
     if (attested) body.set('attest', 'on');
     if (fanSetting.trim()) body.set('fanSetting', fanSetting.trim());
+    if (v4File && title.trim()) body.set('title', title.trim());
+    if (v4File && summary.trim()) body.set('summary', summary.trim());
     try {
       const res = await fetch('/api/upload', { method: 'POST', body });
       result = await res.json();
@@ -60,12 +91,10 @@
   </p>
 {:else}
   <h1>Share something from SSE</h1>
-  <div class="which">
-    <a class="button primary" href="/upload/v4">From SSE4: a campaign, a pack, or a new version of one</a>
-    <span class="dim">or upload a Star System Explorer 3 map below.</span>
-  </div>
   <p class="lede">
-    Upload a save from Star System Explorer 3 and it gets a page anyone can download from in one click.
+    Upload a save from Star System Explorer and it gets a page anyone can download from in one click.
+    {#if data.v4}A Star System Explorer 4 campaign or pack works here too, and so does a new version of
+    a pack you already shared: the same pack id with a higher version joins its page.{/if}
   </p>
 {/if}
 
@@ -89,7 +118,7 @@
   >
     <input
       type="file"
-      accept=".zip,.json,application/zip,application/json"
+      accept=".zip,.json,.gz,application/zip,application/json,application/gzip"
       onchange={(e) => (file = (e.currentTarget as HTMLInputElement).files?.[0] ?? null)}
     />
     {#if file}
@@ -97,9 +126,22 @@
       <span class="hint">{(file.size / 1024 / 1024).toFixed(1)} MB - click to choose a different one</span>
     {:else}
       <strong>Choose your save file</strong>
-      <span class="hint">or drag it here - a .sse.zip or a .json from Star System Explorer</span>
+      <span class="hint">or drag it here - a .sse.zip or a .json from Star System Explorer{#if data.v4}, or an SSE4 campaign or pack{/if}</span>
     {/if}
   </label>
+
+  {#if v4File && !data.replacing}
+    {#if data.v4}
+      <fieldset class="v4">
+        <legend>{v4File.what}{#if v4File.licence} · {v4File.licence}{/if}</legend>
+        <p class="note">Filled in from the file. Change them if you like; the file itself is never changed.</p>
+        <label>Title <input name="title" maxlength="120" bind:value={title} /></label>
+        <label>Summary <textarea name="summary" maxlength="400" rows="3" bind:value={summary}></textarea></label>
+      </fieldset>
+    {:else}
+      <p class="panel notice">That looks like a Star System Explorer 4 file. Sharing those opens soon.</p>
+    {/if}
+  {/if}
 
   <fieldset class="attest">
     <legend>Credit where it is due</legend>
@@ -188,8 +230,10 @@
 {:else if result && result.code !== 'stale-revision'}
   <div class="panel notice" class:bad={!result.ok}>
     <h3>{result.ok ? (data.replacing ? 'New version uploaded' : 'Uploaded') : 'Not uploaded'}</h3>
-    <p>{result.message ?? (data.replacing ? 'The page, the tree and the download are now this file.' : 'Your map is saved as a draft.')}</p>
-    {#if result.ok && result.slug}
+    {#if !(result.ok && result.v4)}<p>{result.message ?? (data.replacing ? 'The page, the tree and the download are now this file.' : 'Your map is saved as a draft.')}</p>{/if}
+    {#if result.ok && result.v4}
+      <p>It is on the shelves now. <a href={result.listing ? `/l/${result.listing}` : `/v/${result.slug}`}>See its page</a>.</p>
+    {:else if result.ok && result.slug}
       <p><a href="/manage/{result.systemId}">Manage it</a> · <a href="/s/{result.slug}">See the page</a></p>
     {/if}
     {#if result.ok && result.stripped?.length}
@@ -238,7 +282,8 @@
 {/if}
 
 <style>
-  .which { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 0 0 16px; }
+  fieldset.v4 label { display: block; margin: 8px 0; }
+  fieldset.v4 input, fieldset.v4 textarea { width: 100%; }
   h1 { margin: 0 0 6px; }
   .problem { margin: 0 0 10px; }
   .problem p { margin: 0 0 4px; }

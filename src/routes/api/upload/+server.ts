@@ -17,6 +17,11 @@ import type { UploadEventRow } from '$lib/server/database.types';
 import { ATTESTATION_TEXT, ATTESTATION_TEXT_VERSION } from '$lib/attestation';
 import { cleanSetting } from '$lib/fanWork';
 import * as badges from '$lib/server/integrations/badges';
+import { looksLikeV4, readV4 } from '$lib/v4/read';
+import { publishV4Web, v4Shown } from '$lib/server/v4upload';
+
+/** V3 refusals that mean "this is not a V3 save", after which the SSE4 reader is asked. */
+const NOT_V3 = new Set(['unreadable', 'not-a-save', 'bad-json', 'unknown', 'no-parser-yet']);
 
 export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const env = platform?.env;
@@ -93,6 +98,22 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
 
   const bytes = new Uint8Array(await file.arrayBuffer());
 
+  // ONE UPLOADER (D-114). An SSE4 file goes to the SSE4 publish; everything else is V3, as before.
+  // A file is SSE4 when it carries SSE4's markers up front, or when the V3 reader cannot open it
+  // and the SSE4 reader can (below). Hidden SSE4 (the admin switch) is refused here for non-admins.
+  const sendV4 = async () => {
+    if (!v4Shown(gates, viewer)) return refuse(403, { code: 'v4-hidden', message: 'Sharing Star System Explorer 4 files opens soon. This one was not uploaded.' });
+    if (replacesSystemId) return refuse(400, { code: 'v4-not-v3', message: 'That is a Star System Explorer 4 file, so it cannot be a new version of a V3 map. Upload it on its own: a pack with the same id and a higher version joins its page.' });
+    if (!attestation.accepted) return refuse(400, { code: 'attest', message: 'Please confirm the statement above the button first.' });
+    const site = await loadSite(sb, new URL(request.url));
+    const r = await publishV4Web(env, sb, viewer!, gates, bytes, file.name, {
+      fanSetting: form.get('fanSetting'), title: form.get('title'), summary: form.get('summary'), fingerprint: form.get('fingerprint')
+    }, site.url);
+    if (!r.body.ok) return refuse(r.status, r.body as { code: string; message: string });
+    return json(r.body);
+  };
+  if (looksLikeV4(bytes)) return sendV4();
+
   let result;
   try {
     const site = await loadSite(sb, new URL(request.url));
@@ -107,6 +128,12 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
     return refuse(500, { code: 'ingest-failed', message: 'Something went wrong reading that save.' });
   }
 
+  // Not a V3 save at all: SSE4's reader has the last word, so an SSE4 file that wrote its markers
+  // late still lands. Its own refusal (an old pack format, say) is more use than V3's.
+  if (!result.ok && NOT_V3.has(result.code)) {
+    const v4 = readV4(bytes, gates.max_bundle_bytes);
+    if (v4.ok || !['not-json', 'not-v4'].includes(v4.code)) return sendV4();
+  }
   if (!result.ok) return refuse(400, { code: result.code, message: result.message, detail: result.detail });
 
   // Badges are derived, so reconciling here is cheap and idempotent; the outbox collapses repeats.

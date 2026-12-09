@@ -63,7 +63,7 @@
     {:else}
       <div class="actions">
         <button onclick={() => (editing = true)}>Edit listing</button>
-        <a class="button primary" href="/upload/v4">{it.kind === 'pack' ? 'Upload a new version' : 'Upload a new revision'}</a>
+        <a class="button primary" href="/upload">{it.kind === 'pack' ? 'Upload a new version' : 'Upload a new revision'}</a>
         {#if it.state === 'public'}
           <form method="POST" action="?/shelf" use:enhance><input type="hidden" name="on" value="0" /><button type="submit">Take off the shelf</button></form>
         {:else if it.state === 'withdrawn'}

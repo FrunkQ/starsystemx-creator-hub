@@ -3068,3 +3068,18 @@ Vector pictures come from the app's camera with `look` (v4_listing_pictures.look
 palettes (night, amber, mono, green): the card is drawn in its screen; a photo's `screen` is applied when the
 page is drawn by an SVG colour matrix (src/lib/v4/screens.ts, ScreenFilters in the layout), so its bytes,
 hash and review never change. A photo keeps black near black (PHOTO_FLOOR) where the card lifts it to 0.3.
+
+### D-114. One uploader, and an SSE4 switch that only hides (9 Dec 2026)
+
+Alex: "a single uploader - sse3 is spotted and rerouted... add to it rather than build parallel systems";
+"Have a v4 switch under admin that hides the v4 stuff for now"; "the switch just hides them from ui - they
+can still be downloaded if you know the url"; fill the title in from the pack; nobody types a fingerprint.
+/upload posts every file to /api/upload. A file carrying SSE4's markers up front (gzip, or `format`
+sse.pack/N, or `schema` sse.campaign-save/N, read from the first 4 KB) goes to `publishV4Web`
+(server/v4upload.ts, the same stage-and-release as a push); everything else goes to the V3 ingest
+unchanged, and when the V3 reader says "not a save" (NOT_V3 codes) the SSE4 reader is asked before
+refusing. /upload/v4 redirects to /upload; /api/v4/upload stays as a thin wrapper. Config `v4_shown`
+(migration 0051, off): off hides SSE4 from the shelves, the share page and the account page for
+non-admins and refuses SSE4 web uploads from them; direct pages, downloads, /api/v4/* and the app's push
+are untouched. The fingerprint stays optional on push (the app sends it and re-checks after download);
+the web form never asks.

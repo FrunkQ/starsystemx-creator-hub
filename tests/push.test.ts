@@ -4,7 +4,7 @@
 // function in 0048, run against Postgres when the migration was written (see the PR).
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { licenceIdOf, effectiveLicence, readBuiltOn, checkBuiltOn, flatBuiltOn } from '../src/lib/v4/licence';
 import { applyGoes, answerFor, GOES, type GoesTable } from '../src/lib/v4/goes';
 import { contentsOf } from '../src/lib/v4/contents';
@@ -12,7 +12,8 @@ import { cleanHolds, holdsLine } from '../src/lib/v4/holds';
 import { cleanSketch, sketchNodes, sketchCounts } from '../src/lib/v4/sketch';
 import { screenMatrix, screenStyle, cleanScreen, cleanLook } from '../src/lib/v4/screens';
 import { renderCover, DEFAULT_COVER_OPTIONS, systemLayout, tinted, PALETTE } from '../src/lib/cover/generate';
-import { whatItHolds, providesLine, containsOf } from '../src/lib/v4/read';
+import { whatItHolds, providesLine, containsOf, looksLikeV4 } from '../src/lib/v4/read';
+import { v4Shown } from '../src/lib/server/v4upload';
 import { pictureInfo, pictureProblems } from '../src/lib/v4/picture';
 import { readV4 } from '../src/lib/v4/read';
 import { isAppApi, isAppOrigin, appCors } from '../src/lib/server/cors';
@@ -421,5 +422,23 @@ describe('one picture system (D-113)', () => {
   });
   it('counts what a campaign holds for its players too', () => {
     expect(holdsLine(cleanHolds({ planets: 3, chapters: 4, bookmarks: 1, postcards: 12 }))).toBe('3 planets, 4 chapters, 1 bookmark, 12 postcards');
+  });
+});
+
+describe('one uploader (D-114)', () => {
+  const te = (o: unknown) => new TextEncoder().encode(JSON.stringify(o));
+  it('sends SSE4 files on by their own markers and leaves everything else to the V3 reader', () => {
+    expect(looksLikeV4(te({ format: 'sse.pack/2', id: 'a.b', version: '1.0.0' }))).toBe(true);
+    expect(looksLikeV4(te({ schema: 'sse.campaign-save/2', title: 'x' }))).toBe(true);
+    expect(looksLikeV4(gzipSync(te({ anything: 1 })))).toBe(true);
+    expect(looksLikeV4(te({ bundleFormat: 1, nodes: [] }))).toBe(false);
+    expect(looksLikeV4(te({ title: 'mentions "format": "sse.pack/2" only in a string' }))).toBe(false);
+    expect(looksLikeV4(new Uint8Array([0x50, 0x4b, 3, 4]))).toBe(false);
+  });
+  it('hides SSE4 from everyone but admins until the switch is on', () => {
+    expect(v4Shown({ v4_shown: false }, null)).toBe(false);
+    expect(v4Shown({ v4_shown: false }, { role: 'creator' })).toBe(false);
+    expect(v4Shown({ v4_shown: false }, { role: 'admin' })).toBe(true);
+    expect(v4Shown({ v4_shown: true }, null)).toBe(true);
   });
 });

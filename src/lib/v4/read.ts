@@ -119,6 +119,19 @@ export function validPackId(id: string): boolean {
 export const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
 
 /** Read a file offered as a V4 item. `maxBytes` is the upload gate's limit. */
+/**
+ * Whether a file is an SSE4 one, by SSE4's own markers alone (D-114): gzipped (only SSE4 sends
+ * that), or JSON whose `format` is an SSE4 pack's or whose `schema` is a campaign save's. Anything
+ * else is left to the V3 ingest, which says what it is. Reads only the first 4 KB of text, where
+ * SSE4 writes those keys first; a gzipped file is not unpacked here.
+ */
+export function looksLikeV4(bytes: Uint8Array): boolean {
+  if (isGzip(bytes)) return true;
+  const head = new TextDecoder().decode(bytes.subarray(0, 4096));
+  if (!/^\s*\{/.test(head)) return false;
+  return /"format"\s*:\s*"sse\.pack(\.kept)?\/\d+"/.test(head) || /"schema"\s*:\s*"sse\.campaign-save\/\d+"/.test(head);
+}
+
 export function readV4(bytes: Uint8Array, maxBytes: number): V4Read {
   if (bytes.length === 0) return { ok: false, code: 'empty', message: 'That file is empty.' };
   if (bytes.length > maxBytes) {

@@ -9,15 +9,21 @@ import { tolerantSelect } from '$lib/server/tolerant';
 import { CARD_COLUMNS, CARD_OPTIONAL, orderCards, type CardRow } from '$lib/server/cards';
 import { V3_CONTAINS, V3_SHELF_SIZE, cleanSearch, matchesSearch } from '$lib/shelves';
 import * as ledger from '$lib/server/ledger';
+import { loadGates } from '$lib/server/config';
+import { v4Shown } from '$lib/server/v4upload';
 
-export const load: PageServerLoad = async ({ platform, setHeaders, url }) => {
+export const load: PageServerLoad = async ({ platform, setHeaders, url, locals }) => {
   const env = platform?.env;
   if (!env?.SUPABASE_URL) throw error(500, 'not configured');
   const sb = db(env);
   // ONE CARD PER LISTING (push to the store design 12.3, PH1; D-110): a pack's versions and a
   // campaign's revisions share a page, so the shelf shows the newest of each, linking to that page.
   // `listing_id` and `revision` exist once 0048 has run; before, packs group by their id alone.
-  const { data, error: failed } = await tolerantSelect<unknown[]>(
+  // THE ADMIN SWITCH (D-114): with SSE4 hidden, the shelves show only V3 to everyone but admins.
+  // A display setting only: links, downloads and the app's routes still work.
+  const gates = await loadGates(sb).catch(() => null);
+  const showV4 = gates ? v4Shown(gates, locals.viewer) : locals.viewer?.role === 'admin';
+  const { data, error: failed } = !showV4 ? { data: [], error: null } : await tolerantSelect<unknown[]>(
     [...V4_CARD_COLUMNS.split(',').map((c) => c.trim()), 'holds'], ['listing_id', 'revision', 'holds'],
     (cols) => sb.from('v4_items').select(cols).eq('state', 'public').order('created_at', { ascending: false }).limit(300)
   );
@@ -102,7 +108,8 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url }) => {
   const browse = (kind: string) => '/browse?kind=' + kind + (contains ? '&tag=' + contains : '') + (q ? '&q=' + encodeURIComponent(q) : '');
 
   const own = shown.filter((c) => !c.fan_setting);
-  setHeaders({ 'cache-control': 'public, max-age=60' });
+  // What an admin sees with SSE4 hidden is not what the public sees, so it is never cached for them.
+  setHeaders({ 'cache-control': locals.viewer ? 'private, no-store' : 'public, max-age=60' });
   return {
     shelves: [
       ...SHELVES.map((s) => ({ id: s.id, title: s.title, blurb: s.blurb, items: own.filter((c) => c.shelf === s.id) })),

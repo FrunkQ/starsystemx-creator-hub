@@ -130,7 +130,7 @@
     {#if form?.done}<p class="dim">{form.done}</p>{/if}
     {#if form?.message}<p class="bad">{form.message}</p>{/if}
     <div class="actions">
-      <a class="button primary" href="/upload/v4">{l.kind === 'pack' ? 'Upload a new version' : 'Upload a new revision'}</a>
+      <a class="button primary" href="/upload">{l.kind === 'pack' ? 'Upload a new version' : 'Upload a new revision'}</a>
       {#if l.state === 'public'}
         <form method="POST" action="?/shelf" use:enhance><input type="hidden" name="on" value="0" /><button type="submit">Take off the shelf</button></form>
       {:else if l.state === 'withdrawn'}
