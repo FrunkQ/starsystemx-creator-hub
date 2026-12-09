@@ -29,7 +29,8 @@ export const GET: RequestHandler = async ({ platform, url, setHeaders }) => {
   const result = await plan(needs, async (id) => {
     const { data, error: e } = await sb
       .from('v4_items')
-      .select('pack_id, pack_version, slug, sha256, byte_size, licence, requires, state, creator_id')
+      // `*`, not a column list, so the read works before and after 0047 adds `pack_fingerprint`.
+      .select('*')
       .eq('kind', 'pack')
       .eq('pack_id', id);
     if (e) throw error(503, 'could not read the shelves');
@@ -40,7 +41,7 @@ export const GET: RequestHandler = async ({ platform, url, setHeaders }) => {
       for (const p of people ?? []) makers.set(p.id, { name: p.display_name ?? p.handle, handle: p.handle });
     }
     return rows.map((r) => ({
-      pack_id: r.pack_id ?? id, pack_version: r.pack_version ?? '', slug: r.slug, sha256: r.sha256, byte_size: r.byte_size,
+      pack_id: r.pack_id ?? id, pack_version: r.pack_version ?? '', slug: r.slug, sha256: r.sha256, fingerprint: r.pack_fingerprint ?? null, byte_size: r.byte_size,
       licence: r.licence, requires: (r.requires as VersionRow['requires']) ?? [], state: r.state, maker: makers.get(r.creator_id) ?? null
     }));
   });

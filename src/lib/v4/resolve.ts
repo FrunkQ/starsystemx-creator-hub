@@ -20,6 +20,8 @@ export interface VersionRow {
   pack_version: string;
   slug: string;
   sha256: string;
+  /** `pack_fingerprint` (0047); absent before it runs. */
+  fingerprint?: string | null;
   byte_size: number;
   licence: string | null;
   requires: Need[] | null;
@@ -32,6 +34,8 @@ export interface PlannedPack {
   version: string;
   slug: string;
   sha256: string;
+  /** SSE4's fingerprint as reported at publish, or null (0047). */
+  fingerprint: string | null;
   byteSize: number;
   licence: string | null;
   maker: VersionRow['maker'];
@@ -104,7 +108,7 @@ export async function plan(top: Need[], versionsOf: (id: string) => Promise<Vers
     const r = served.find((x) => x.pack_version === v)!;
     const needs = (r.requires ?? []).filter((x) => x && typeof x.id === 'string' && typeof x.range === 'string');
     const p: PlannedPack = {
-      id: r.pack_id, version: v, slug: r.slug, sha256: r.sha256, byteSize: r.byte_size, licence: r.licence,
+      id: r.pack_id, version: v, slug: r.slug, sha256: r.sha256, fingerprint: r.fingerprint ?? null, byteSize: r.byte_size, licence: r.licence,
       maker: r.maker, price: 'free', listed: r.state === 'public', needs, neededBy: [by], depth
     };
     chosen.set(n.id, p);

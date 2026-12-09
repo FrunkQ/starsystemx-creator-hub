@@ -40,7 +40,8 @@ export const POST: RequestHandler = async ({ request, platform, locals, url }) =
     attestationVersion: ATTESTATION_TEXT_VERSION,
     title: form.get('title') as string | null,
     summary: form.get('summary') as string | null,
-    siteUrl: (await loadSite(sb, url)).url
+    siteUrl: (await loadSite(sb, url)).url,
+    fingerprint: form.get('fingerprint') as string | null
   });
   if (!result.ok) {
     const { status, ...body } = result;

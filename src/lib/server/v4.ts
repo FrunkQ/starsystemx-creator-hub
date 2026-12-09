@@ -9,6 +9,7 @@ import { readV4, KEPT_PACK_FORMAT, type PackSummary, type CampaignSummary } from
 import { isAdmin } from './auth';
 import { sha256Hex } from '$lib/bundle/hash';
 import * as audit from './audit';
+import { tolerantWrite } from './tolerant';
 
 export const v4Key = (sha256: string) => `v4/${sha256}.json`;
 
@@ -38,15 +39,23 @@ export type PublishResult =
 
 export async function publishV4(
   env: HubEnv, sb: Db, viewer: Viewer, bytes: Uint8Array,
-  opts: { maxBytes: number; fanSetting: string | null; attestationVersion: number; title?: string | null; summary?: string | null; siteUrl: string }
+  opts: { maxBytes: number; fanSetting: string | null; attestationVersion: number; title?: string | null; summary?: string | null; siteUrl: string;
+    /** SSE4's fingerprint of the pack, `id@version#hex`, when its publish flow reports one. */
+    fingerprint?: string | null }
 ): Promise<PublishResult> {
   const read = readV4(bytes, opts.maxBytes);
   if (!read.ok) return { ok: false, status: 400, code: read.code, message: read.message, problems: read.problems };
   const item = read.item;
 
+  let fingerprint: string | null = null;
   if (item.kind === 'pack') {
     const refusal = await packRefusal(sb, viewer, item.packId, item.version);
     if (refusal) return refusal;
+    const raw = (opts.fingerprint ?? '').trim();
+    if (raw) {
+      fingerprint = cleanFingerprint(raw, item.packId, item.version);
+      if (!fingerprint) return { ok: false, status: 400, code: 'bad-fingerprint', message: `That fingerprint is not this pack's: SSE4 writes it as "${item.packId}@${item.version}#" and 64 hex digits. Leave it empty if you do not have it.` };
+    }
   }
   let fileBytes = read.bytes;
   if (item.kind === 'campaign') {
@@ -74,7 +83,9 @@ export async function publishV4(
     ? packRow(item, base, packSlug(item.packId, item.version))
     : campaignRow(item, base, await campaignSlug(sb, title));
 
-  const { error } = await sb.from('v4_items').insert(row);
+  // Before 0047 there is no fingerprint column: the row goes in without it (tolerant.ts).
+  const { error } = await tolerantWrite(fingerprint ? { ...row, pack_fingerprint: fingerprint } : row,
+    async (r) => sb.from('v4_items').insert(r as V4ItemRow));
   if (error) {
     // 23505: the unique pack version, taken between the check above and this insert. SX001 and
     // SX002: the database's own reservation (0046) refused it, whatever the check above saw.
@@ -92,6 +103,12 @@ export async function publishV4(
 
 
 const ID_TAKEN = (id: string) => `The pack id "${id}" belongs to another explorer, or to an account that has been deleted. A pack id is reserved for ever once it is published, so campaigns that name it always get the same pack. Give your pack its own id.`;
+
+/** A reported fingerprint, if it is this pack's own (`id@version#` and 64 hex digits, lower-cased); else null. */
+export function cleanFingerprint(raw: string, packId: string, version: string): string | null {
+  const m = /^(.+)@([^@#]+)#([0-9a-fA-F]{64})$/.exec(raw.trim());
+  return m && m[1] === packId && m[2] === version ? `${packId}@${version}#${m[3].toLowerCase()}` : null;
+}
 
 /** PostgREST's answers for a table the database does not have yet (before migration 0046 runs). */
 const NO_TABLE = new Set(['PGRST205', '42P01']);

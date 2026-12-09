@@ -6,8 +6,10 @@ import { packSlug, creditChain } from '../src/lib/server/v4';
 
 const enc = (o: unknown) => new TextEncoder().encode(typeof o === 'string' ? o : JSON.stringify(o));
 const MAX = 50 * 1024 * 1024;
-// Real SSE4 pack fixtures, copied from star-system-explorer tests/fixtures/packs.
-const dressing = readFileSync('tests/fixtures/v4/dressing-toy.json');
+// Real SSE4 pack fixtures, copied from star-system-explorer tests/fixtures/packs (sse.pack/2). The
+// dressing toy names its entries bare, so it is read here under an official `sse.` id (the same
+// file with only its id changed); under its own `test.` id it is refused for that (below).
+const dressing = readFileSync('tests/fixtures/v4/dressing-toy-official.json');
 const base = readFileSync('tests/fixtures/v4/base-toy.json');
 
 const campaign = {
@@ -16,7 +18,7 @@ const campaign = {
   export: { format: 'sse.chronicle-export/1', root: 'u:kestrel', events: [{ kind: 'authored.set' }, { kind: 'authored.set' }],
     record: { notes: ['the GM secret'] }, record_head: 'r9' },
   workspace: { applied: {}, undo: [{ secret: 'undo' }], redo: [{ secret: 'redo' }], now_yr: 0 },
-  stack: { added: [{ format: 'sse.pack/1', id: 'acme.ports', version: '1.2.0' }], campaign: null }
+  stack: { added: [{ format: 'sse.pack/2', id: 'acme.ports', version: '1.2.0' }], campaign: null }
 };
 
 describe('reading a V4 pack', () => {
@@ -24,7 +26,7 @@ describe('reading a V4 pack', () => {
     const r = readV4(new Uint8Array(dressing), MAX);
     expect(r.ok).toBe(true);
     if (!r.ok || r.item.kind !== 'pack') return;
-    expect(r.item.packId).toBe('test.dressing-toy');
+    expect(r.item.packId).toBe('sse.dressing-toy');
     expect(r.item.version).toBe('0.1.0');
     expect(r.item.provides.dressing_rules).toBeGreaterThan(0);
     expect(r.item.provides.templates).toBeGreaterThan(0);
@@ -42,16 +44,33 @@ describe('reading a V4 pack', () => {
   });
 
   it('refuses a pack SSE4 would refuse, saying every reason', () => {
-    const r = readV4(enc({ format: 'sse.pack/1', id: 'NoDots', version: '1.0', kind: ['warp'], licence: '' }), MAX);
+    const r = readV4(enc({ format: 'sse.pack/2', id: 'NoDots', version: '1.0', kind: ['warp'], licence: '', colour: 'red' }), MAX);
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.code).toBe('bad-pack');
-    expect(r.problems).toHaveLength(5); // id, version, kind, kernel range, licence
+    expect(r.problems).toHaveLength(5); // id, version, kind, licence, unknown field (kernel_range is optional under /2)
+  });
+
+  it('reads the pack contract (sse.pack/2): refuses /1, entries outside the namespace; kernel_range optional', () => {
+    const own = readFileSync('tests/fixtures/v4/dressing-toy.json');
+    const r = readV4(new Uint8Array(own), MAX);
+    expect(r).toMatchObject({ ok: false, code: 'bad-pack' });
+    if (!r.ok) expect(r.message).toMatch(/outside its own namespace \(test\.\): dressing\/rules\/giant-depot\.v1/);
+    const doc = JSON.parse(own.toString());
+    expect(readV4(enc({ ...doc, format: 'sse.pack/1' }), MAX)).toMatchObject({ ok: false, code: 'old-pack' });
+    const plain = { format: 'sse.pack/2', id: 'acme.ports', version: '1.0.0', kind: ['universe'], licence: 'CC-BY-4.0',
+      provides: { other: { templates: [{ id: 'acme.dock' }] } } };
+    expect(readV4(enc(plain), MAX).ok).toBe(true);
+    // A thing named in `replaces` is someone else's, on purpose.
+    const swap = { ...plain, provides: { other: { templates: [{ id: 'sse.dock' }] } }, replaces: [{ flow: 'templates/sse.dock', pack: 'sse.base', range: '^1' }] };
+    expect(readV4(enc(swap), MAX).ok).toBe(true);
+    expect(readV4(enc({ ...swap, replaces: [] }), MAX)).toMatchObject({ ok: false, code: 'bad-pack' });
   });
 
   it('follows sse-pack on ids and semver on versions', () => {
     expect(validPackId('acme.ports')).toBe(true);
-    expect(validPackId('acme.ports_2-x.more')).toBe(true);
+    expect(validPackId('acme.ports-2x.more')).toBe(true);
+    expect(validPackId('acme.ports_2')).toBe(false); // no underscore since sse.pack/2
     expect(validPackId('acme')).toBe(false);
     expect(validPackId('Acme.ports')).toBe(false);
     expect(validPackId('acme..ports')).toBe(false);
@@ -62,7 +81,7 @@ describe('reading a V4 pack', () => {
   });
 
   it('calls a pack of tags and nothing else a tag set', () => {
-    const r = readV4(enc({ format: 'sse.pack/1', id: 'a.tags', version: '1.0.0', kind: ['universe'], kernel_range: '^0.1',
+    const r = readV4(enc({ format: 'sse.pack/2', id: 'a.tags', version: '1.0.0', kind: ['universe'], kernel_range: '^0.1',
       licence: 'CC-BY-4.0', provides: { other: { tags: { groups: [{}, {}] } } } }), MAX);
     expect(r.ok && r.item.kind === 'pack' && r.item.kinds).toEqual(['universe', 'tag-set']);
   });
