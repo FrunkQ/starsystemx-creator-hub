@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.80.1 - 2026-12-09
+
+**SSE4 can choose the card's screen when it publishes.** A push may say which screen (green, amber,
+mono, or as drawn) the Explorers card for its listing is drawn on; the maker can still change it later.
+
 ## 0.80.0 - 2026-12-09
 
 **One place to share.** "Share something from SSE" takes any file: a Star System Explorer 3 map goes
