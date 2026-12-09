@@ -10,6 +10,7 @@
   let attested = $state(false);
   let fanSetting = $state('');
   let title = $state('');
+  let fingerprint = $state('');
   let summary = $state('');
   let busy = $state(false);
   let result = $state<any>(null);
@@ -24,6 +25,7 @@
     if (attested) body.set('attest', 'on');
     if (fanSetting.trim()) body.set('fanSetting', fanSetting.trim());
     if (title.trim()) body.set('title', title.trim());
+    if (fingerprint.trim()) body.set('fingerprint', fingerprint.trim());
     if (summary.trim()) body.set('summary', summary.trim());
     try {
       const res = await fetch('/api/v4/upload', { method: 'POST', body });
@@ -66,6 +68,9 @@
   </label>
   <label>A line about it <span class="opt">(optional)</span>
     <input bind:value={summary} maxlength="400" />
+  </label>
+  <label>Pack fingerprint <span class="opt">(optional, packs only: SSE4 shows it as maker.name@1.0.0#…, and checks it after every download)</span>
+    <input bind:value={fingerprint} maxlength="300" autocomplete="off" spellcheck="false" />
   </label>
 
   <fieldset class="attest">

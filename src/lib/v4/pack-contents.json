@@ -42,6 +42,7 @@
         "colours",
         "constants",
         "climate",
+        "water_zone",
         "surface",
         "habitat_rules",
         "gas_mixes",
@@ -75,8 +76,6 @@
         "station_design",
         "station_shapes",
         "craft",
-        "structures",
-        "vessels",
         "builds",
         "nav_ships",
         "recipes",
@@ -92,8 +91,6 @@
         "engines",
         "engine_notes",
         "components",
-        "modules",
-        "drives",
         "palette",
         "tech",
         "weapons",
@@ -116,8 +113,8 @@
         "units",
         "tags",
         "tag_groups",
-        "rules",
-        "sol",
+        "tag_rules",
+        "systems",
         "crews",
         "memorials",
         "in_memory",
@@ -127,9 +124,7 @@
         "record",
         "resources",
         "files",
-        "waiting",
-        "alpha_centauri",
-        "kepler_16"
+        "proposed_craft"
       ]
     },
     {
@@ -165,13 +160,14 @@
         "atlas",
         "ship_styles",
         "station_skin",
+        "built_materials",
+        "built_textures",
         "holding_cards"
       ]
     }
   ],
   "neutral": [
     "about",
-    "credit",
     "credits",
     "notice",
     "sources",
@@ -210,5 +206,704 @@
     "game-system": "game-systems",
     "presentation": "looks",
     "suite": "looks"
-  }
+  },
+  "keys_about": "The settings key table (settings door, SD1): one row per key of provides.other (and provides.reference). rule: whole (the top pack carrying the key supplies the whole block), by_id (every pack adds; the same id twice must be identical or named in the later pack's replaces), by_value (the data sheet, value by value with replaces). physics: counts in the physics hash. read_by: kernel, screens, both or nobody. floor: the built-in pack (or built-in file) that supplies the key when no loaded pack does; a loaded pack replaces a floor value, never removes it. A key not here counts as physics and is reported when a pack carrying it loads.",
+  "keys": [
+    {
+      "key": "about",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "both",
+      "floor": null,
+      "about": "What a pack is."
+    },
+    {
+      "key": "atlas",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Atlas editions."
+    },
+    {
+      "key": "axes",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Class axes."
+    },
+    {
+      "key": "builds",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Built craft."
+    },
+    {
+      "key": "built_materials",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Surface materials for built things (sse.material/1, the material library). Looks only: the coating a material names is the one thing physics may read, and nothing reads it yet."
+    },
+    {
+      "key": "built_textures",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Procedural textures for built things (sse.texture/1 recipes, the material library)."
+    },
+    {
+      "key": "calendar",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "The campaign calendar."
+    },
+    {
+      "key": "classes",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "World and star classes."
+    },
+    {
+      "key": "climate",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-climate",
+      "about": "Climate model: bands, seasons, circulation regimes, exchange."
+    },
+    {
+      "key": "code_sheets",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Game code sheets."
+    },
+    {
+      "key": "contents",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "What a bundle holds."
+    },
+    {
+      "key": "cosmology",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "both",
+      "floor": "base-cosmology",
+      "about": "Cosmology: expansion, matter, the present age."
+    },
+    {
+      "key": "credits",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "both",
+      "floor": null,
+      "about": "Credits."
+    },
+    {
+      "key": "crews",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Crews."
+    },
+    {
+      "key": "difficulty",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Game difficulty."
+    },
+    {
+      "key": "dressing",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Dressing drawn onto worlds."
+    },
+    {
+      "key": "element_sources",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-cosmos",
+      "about": "Where the elements come from."
+    },
+    {
+      "key": "engine_notes",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "nobody",
+      "floor": null,
+      "about": "Notes on engines."
+    },
+    {
+      "key": "engines",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Engine designs."
+    },
+    {
+      "key": "examples",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Example ships."
+    },
+    {
+      "key": "files",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Files a pack carries."
+    },
+    {
+      "key": "gas_mixes",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Named gas mixes, by id."
+    },
+    {
+      "key": "ground",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-surface/ground.json",
+      "about": "Ground character below the survey: roughness, bedforms, cracks."
+    },
+    {
+      "key": "habitat_rules",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "Rules for what can live where, by id."
+    },
+    {
+      "key": "holding_cards",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Holding cards."
+    },
+    {
+      "key": "in_memory",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "In memory."
+    },
+    {
+      "key": "intents",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Intents rules may send."
+    },
+    {
+      "key": "landforms",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-surface/landforms.json",
+      "about": "Landform table: what features a ground makes and how often."
+    },
+    {
+      "key": "lenses",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "both",
+      "floor": null,
+      "about": "Lenses."
+    },
+    {
+      "key": "life_budget",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "Energy budget for life."
+    },
+    {
+      "key": "life_chemistry",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "Thermochemistry table for air and life."
+    },
+    {
+      "key": "life_feedback",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "How life changes its world."
+    },
+    {
+      "key": "life_from_world",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "Life from a world's conditions."
+    },
+    {
+      "key": "life_gradients",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "Energy gradients life can feed on."
+    },
+    {
+      "key": "life_history",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "How life spreads over time."
+    },
+    {
+      "key": "life_sift",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "Which worlds are worth a look for life."
+    },
+    {
+      "key": "life_signatures",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "Signs of life."
+    },
+    {
+      "key": "life_support",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Life support figures for crews."
+    },
+    {
+      "key": "light",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-light",
+      "about": "Light table: emission, scattering, colour."
+    },
+    {
+      "key": "memorials",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Memorials."
+    },
+    {
+      "key": "names",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Name schemes."
+    },
+    {
+      "key": "nav",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-nav",
+      "about": "Navigation: drives, routes, travel."
+    },
+    {
+      "key": "nav_ships",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Ships the navigator knows."
+    },
+    {
+      "key": "notice",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "both",
+      "floor": null,
+      "about": "A notice to show wherever the pack is."
+    },
+    {
+      "key": "observe",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Data views and disclosure."
+    },
+    {
+      "key": "overlays",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "both",
+      "floor": null,
+      "about": "Map layers."
+    },
+    {
+      "key": "palette",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": "base-parts",
+      "about": "Ship parts palette."
+    },
+    {
+      "key": "patch_model",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-cosmos",
+      "about": "How a patch of the cosmos is made."
+    },
+    {
+      "key": "placement",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-place",
+      "about": "Where things are placed in a system."
+    },
+    {
+      "key": "postcard_sets",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Postcard sets."
+    },
+    {
+      "key": "processes",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Slow processes and their pace, by id."
+    },
+    {
+      "key": "programs",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Programs run by the record."
+    },
+    {
+      "key": "proposed_craft",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "nobody",
+      "floor": null,
+      "about": "Craft studied on paper but not yet built."
+    },
+    {
+      "key": "recipes",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "nobody",
+      "floor": null,
+      "about": "Recipes."
+    },
+    {
+      "key": "record",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Kept values, one keeper per kind."
+    },
+    {
+      "key": "reference",
+      "rule": "by_value",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "The master data sheet, value by value (provides.reference)."
+    },
+    {
+      "key": "resources",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Resource kinds."
+    },
+    {
+      "key": "rolls",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Game rolls."
+    },
+    {
+      "key": "schemes",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Class schemes."
+    },
+    {
+      "key": "sensing",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-light",
+      "about": "What sensors can see through fog and glare."
+    },
+    {
+      "key": "sensors",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "nobody",
+      "floor": null,
+      "about": "Sensor designs."
+    },
+    {
+      "key": "ship_design",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "both",
+      "floor": "base-ships",
+      "about": "Ship design rules."
+    },
+    {
+      "key": "ship_styles",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Ship looks."
+    },
+    {
+      "key": "sifters",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Story finders."
+    },
+    {
+      "key": "small_bodies",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-small-bodies",
+      "about": "Belts, rings, comets and dust."
+    },
+    {
+      "key": "sources",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Sources cited."
+    },
+    {
+      "key": "station_design",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "both",
+      "floor": "base-ships",
+      "about": "Station design rules."
+    },
+    {
+      "key": "station_shapes",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Station shapes."
+    },
+    {
+      "key": "station_skin",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Station looks."
+    },
+    {
+      "key": "surface",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-surface",
+      "about": "Surface survey: ground, seas, ice, atlas."
+    },
+    {
+      "key": "systems",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": "base-sol",
+      "about": "Catalogued systems by id: base-sol carries sol, base-starters the double stars."
+    },
+    {
+      "key": "tag_rules",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Rules that put tags on worlds from their facts (sse-sift)."
+    },
+    {
+      "key": "tags",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Tag declarations."
+    },
+    {
+      "key": "tech",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": "base-tech",
+      "about": "The setting's technology."
+    },
+    {
+      "key": "templates",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Templates for kept things."
+    },
+    {
+      "key": "time",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Ages and clocks of stars and worlds."
+    },
+    {
+      "key": "tours",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "nobody",
+      "floor": null,
+      "about": "Tours."
+    },
+    {
+      "key": "triggers",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Rule triggers."
+    },
+    {
+      "key": "views",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Desk views."
+    },
+    {
+      "key": "vocabulary",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Words the screens use."
+    },
+    {
+      "key": "water_zone",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "both",
+      "floor": "base-climate",
+      "about": "Where liquid water can sit round a star."
+    },
+    {
+      "key": "weapons",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "nobody",
+      "floor": null,
+      "about": "Weapon designs."
+    },
+    {
+      "key": "weather",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-weather",
+      "about": "Weather rules shared by every world."
+    },
+    {
+      "key": "weather_aerosols",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-weather",
+      "about": "Dust, haze and smoke."
+    },
+    {
+      "key": "weather_formations",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-weather",
+      "about": "Storms and fronts on ground worlds."
+    },
+    {
+      "key": "weather_giants",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-weather",
+      "about": "Giant planets: decks, bands, storms."
+    },
+    {
+      "key": "weather_zonal",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-weather",
+      "about": "Zonal winds and bands."
+    }
+  ]
 }

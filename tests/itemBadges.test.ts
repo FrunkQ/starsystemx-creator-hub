@@ -27,7 +27,7 @@ describe('SSE4 item badges (SP14)', () => {
     expect(ids(v4Badges({ kind: 'pack', pack_kinds: ['physics'], fictional: true }))).toContain('fictional');
   });
   it('reads a real SSE4 pack fixture', () => {
-    const read = readV4(readFileSync('tests/fixtures/v4/dressing-toy.json'), 50 * 1024 * 1024);
+    const read = readV4(readFileSync('tests/fixtures/v4/dressing-toy-official.json'), 50 * 1024 * 1024);
     expect(read.ok).toBe(true);
     if (!read.ok || read.item.kind !== 'pack') return;
     const b = v4Badges({ kind: 'pack', pack_kinds: read.item.kinds, provides: read.item.provides, requires: read.item.requires });
@@ -77,7 +77,7 @@ describe("SSE4's own table (SP1 and SP3, store side)", () => {
   });
   it('reads an older pack title from `about.label`, summary from `text`, and downloaded data', () => {
     const pack = {
-      format: 'sse.pack/1', id: 'acme.craft', version: '0.1.0', kind: ['universe'], kernel_range: '^0.1', licence: 'CC-BY-4.0',
+      format: 'sse.pack/2', id: 'acme.craft', version: '0.1.0', kind: ['universe'], kernel_range: '^0.1', licence: 'CC-BY-4.0',
       about: { downloaded_data: ['gcat'] },
       provides: { other: { about: { label: 'Acme craft', text: 'Real craft.' }, crews: [1, 2] } }
     };

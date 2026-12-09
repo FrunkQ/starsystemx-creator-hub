@@ -535,6 +535,8 @@ export type V4ItemRow = {
   summary: string | null;
   pack_id: string | null;
   pack_version: string | null;
+  /** SSE4's kernel fingerprint `id@version#hex`, as reported at publish (0047); not checked here. */
+  pack_fingerprint?: string | null;
   pack_kinds: string[];
   fictional: boolean;
   licence: string | null;

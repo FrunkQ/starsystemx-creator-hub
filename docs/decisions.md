@@ -2951,3 +2951,22 @@ existing `provides` column).
 
 `campaign.` pack ids are refused from everyone, like `local.` (pack contract, settings door thread:
 packs the app's editors and agents make inside a campaign).
+
+### D-109. The store reads the pack contract, `sse.pack/2` (SSE4 PR 1083, 9 Dec 2026)
+
+SSE4's pack contract (`handover/design/SSE4-pack-contract.md`, agreed with this thread) froze what a
+pack may say. The store now refuses what SSE4 refuses: any format but `sse.pack/2` (`/1` gets its
+own words, since SSE4 no longer opens it; listings already published stay served); a top-level field
+outside `MANIFEST_FIELDS`; an id with an underscore (ids published before stay reserved and served);
+and entries outside the maker's own namespace (`outsideNamespace`, a copy of SSE4's, reading the
+refreshed copy of `pack-contents.json`). `kernel_range` is an optional label, never required.
+
+**One fingerprint.** `id@version#hex` is the kernel's canonical-CBOR content hash. The store runs no
+kernel, so it keeps its own SHA-256 of the exact bytes as its integrity check and stores the
+fingerprint SSE4 reports at publish (`pack_fingerprint`, migration 0047), checked only that it names
+this pack's id and version. SSE4 recomputes it after every download and refuses a mismatch. Served
+on the listing (`pack.fingerprint`) and the "this needs" plan. Before 0047 runs, a reported
+fingerprint is dropped quietly (`tolerantWrite`) and reads use `*`, so nothing breaks.
+
+Fixtures refreshed from SSE4 main. The dressing toy names its entries bare, so the store refuses it
+under its own `test.` id, as SSE4's `checkPack` does; tests read it under an `sse.` id.

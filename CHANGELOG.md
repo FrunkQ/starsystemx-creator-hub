@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.76.0 - 2026-12-09
+
+**Packs in SSE4's new format.** The hub now takes packs in the format SSE4 settled for launch
+(`sse.pack/2`) and refuses what SSE4 itself would refuse: the older format, which SSE4 no longer
+opens; fields the format does not know; ids with an underscore; and a pack that names its parts
+outside its maker's own name (`acme.ion` belongs in a pack by `acme`). Packs already published stay
+up. A pack can carry SSE4's own fingerprint, shown on its listing, which SSE4 checks after every
+download. Keeping the fingerprint needs database change 0047; until it runs everything else works.
+
 ## 0.75.1 - 2026-12-08
 
 **A campaign can be published with its GM's notes, when the GM chooses.** SSE4 is getting an

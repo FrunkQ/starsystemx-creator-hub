@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { readV4, packedCount, gunzipCapped } from '../src/lib/v4/read';
-import { packRefusal, linkCampaignPacks, goneVersion } from '../src/lib/server/v4';
+import { packRefusal, linkCampaignPacks, goneVersion, cleanFingerprint } from '../src/lib/server/v4';
 
 type Row = Record<string, unknown>;
 /** A tiny stand-in for the Supabase client: tables as arrays, `eq` filters, `maybeSingle`. */
@@ -225,7 +225,7 @@ describe('a campaign\'s named packs must be findable (D-107)', () => {
     const doc = JSON.parse(new TextDecoder().decode(r.bytes));
     expect(doc.stack.added[0]).toMatchObject({ format: 'sse.pack.kept/1', id: 'acme.ports', from: 'https://hub.test/api/v4/acme.ports-1.2.0' });
     expect(JSON.stringify(doc)).not.toContain('evil.example');
-    expect(doc.stack.added[1].format).toBe('sse.pack/1');
+    expect(doc.stack.added[1].format).toBe('sse.pack/2');
   });
 
   it('turns a whole pack Explorers publishes with the same content into a pin SSE4 can check', async () => {
@@ -244,5 +244,22 @@ describe('a campaign\'s named packs must be findable (D-107)', () => {
     const other = JSON.stringify({ ...JSON.parse(dressingText), licence: 'changed' });
     const r = await linkCampaignPacks(both(other), files(other), bytes, item, 'https://hub.test');
     expect(r).toMatchObject({ ok: false, code: 'pack-differs', problems: ['test.dressing-toy 0.1.0'] });
+  });
+});
+
+describe('the fingerprint SSE4 reports (pack contract section 5, 0047)', () => {
+  const hex = 'AB'.repeat(32);
+  it('keeps it only when it names this pack\'s own id and version, lower-cased', () => {
+    expect(cleanFingerprint(`acme.ports@1.2.0#${hex}`, 'acme.ports', '1.2.0')).toBe(`acme.ports@1.2.0#${'ab'.repeat(32)}`);
+    expect(cleanFingerprint(`acme.ports@1.2.1#${hex}`, 'acme.ports', '1.2.0')).toBeNull();
+    expect(cleanFingerprint(`evil.ports@1.2.0#${hex}`, 'acme.ports', '1.2.0')).toBeNull();
+    expect(cleanFingerprint('acme.ports@1.2.0#abc', 'acme.ports', '1.2.0')).toBeNull();
+    expect(cleanFingerprint(`acme.ports@1.2.0#${hex}<script>`, 'acme.ports', '1.2.0')).toBeNull();
+  });
+  it('is added by a migration that only adds one nullable column', () => {
+    const sql = readFileSync('db/migrations/0047_v4_pack_fingerprint.sql', 'utf8').replace(/--.*$/gm, '');
+    expect(sql).not.toMatch(/\b(drop|delete\s+from|truncate|update)\b/i);
+    expect(sql).toMatch(/alter table v4_items add column if not exists pack_fingerprint text;/);
+    expect(sql).not.toMatch(/not null|default/i);
   });
 });

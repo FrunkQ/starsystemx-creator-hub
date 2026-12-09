@@ -22,6 +22,7 @@
 
 import { Gunzip } from 'fflate';
 import { aboutOf } from './packLabel';
+import contentsTable from './pack-contents.json';
 
 /** The campaign save tags this site reads. /2 (7 Dec 2026): free packs whole, assets, seats, app stamp. */
 export const CAMPAIGN_SCHEMAS = ['sse.campaign-save/1', 'sse.campaign-save/2'] as const;
@@ -32,7 +33,12 @@ export const PACKED_EVENTS = 'sse.events.packed/1';
 export const KEPT_EVENTS = 'sse.events.kept/1';
 /** A pack named, not carried: id, version, SSE4's fingerprint, and where to fetch it (campaign-store.ts). */
 export const KEPT_PACK_FORMAT = 'sse.pack.kept/1';
-export const PACK_FORMAT = 'sse.pack/1';
+/** The pack contract version (SSE4 handover/design/SSE4-pack-contract.md, merged 9 Dec 2026). SSE4 refuses /1. */
+export const PACK_FORMAT = 'sse.pack/2';
+export const OLD_PACK_FORMATS = ['sse.pack/1'];
+/** The top-level manifest fields the contract allows (SSE4 pack-check.ts MANIFEST_FIELDS); anything else is refused. */
+export const MANIFEST_FIELDS = ['format', 'id', 'version', 'kind', 'requires', 'suggests', 'about', 'kernel_range', 'fictional', 'replaces',
+  'provides', 'seed_namespace', 'licence', 'sources', 'fudges', 'reproduction'];
 
 /** The manifest's own kinds (sse-pack `PackKind`, kebab case). */
 export const PACK_KINDS = ['base-physics', 'physics', 'universe', 'game-system', 'presentation', 'suite'] as const;
@@ -84,10 +90,13 @@ export type V4Read =
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
-/** sse-pack's `valid_id`: two or more dot-separated parts of lower case, digits, `-` and `_`. */
+/**
+ * sse-pack's `valid_id` under `sse.pack/2`: two or more dot-separated parts of lower case, digits and
+ * `-`. No underscore since the contract (9 Dec 2026); ids published before stay reserved and served.
+ */
 export function validPackId(id: string): boolean {
   const parts = id.split('.');
-  return parts.length >= 2 && parts.every((p) => p.length > 0 && /^[a-z0-9_-]+$/.test(p));
+  return parts.length >= 2 && parts.every((p) => p.length > 0 && /^[a-z0-9-]+$/.test(p));
 }
 
 /** Semver 2.0, as the `semver` crate reads a version. */
@@ -115,6 +124,9 @@ export function readV4(bytes: Uint8Array, maxBytes: number): V4Read {
   }
   if (!isObj(doc)) return { ok: false, code: 'not-v4', message: 'That is not a Star System Explorer 4 campaign or pack.' };
   if (doc.format === PACK_FORMAT) return readPack(doc, bytes);
+  if (OLD_PACK_FORMATS.includes(doc.format as string)) {
+    return { ok: false, code: 'old-pack', message: `That pack is in the older format (${String(doc.format)}), which SSE4 no longer opens. Open it in SSE4 or run it through scripts/pack.mjs to save it as ${PACK_FORMAT}, then upload that.` };
+  }
   if ((CAMPAIGN_SCHEMAS as readonly unknown[]).includes(doc.schema)) return readCampaign(doc);
   if (typeof doc.schema === 'string' && doc.schema.startsWith('sse.campaign-save/')) {
     return { ok: false, code: 'newer', message: `That campaign was saved by a newer Star System Explorer 4 (${str(doc.schema, 40)}) than Explorers can read yet. Nothing was published.` };
@@ -142,8 +154,10 @@ function readPack(d: Record<string, unknown>, bytes: Uint8Array): V4Read {
   const kinds = kindsRaw.filter((k): k is (typeof PACK_KINDS)[number] => (PACK_KINDS as readonly unknown[]).includes(k));
   if (kindsRaw.length === 0) problems.push('it says no kind (universe, game-system, physics...)');
   else if (kinds.length !== kindsRaw.length) problems.push(`it has a kind SSE4 does not know: ${kindsRaw.filter((k) => !kinds.includes(k as never)).join(', ')}`);
+  // `kernel_range` is an optional label under /2, never checked (pack contract section 1).
   const kernelRange = str(d.kernel_range, 60);
-  if (!kernelRange) problems.push('it says no kernel range');
+  const unknown = Object.keys(d).filter((k) => !MANIFEST_FIELDS.includes(k));
+  if (unknown.length) problems.push(`it has ${unknown.length === 1 ? 'a field' : 'fields'} the pack contract does not know: ${unknown.slice(0, 5).join(', ')}`);
   const licence = str(d.licence, 120);
   if (!licence) problems.push('it names no licence, so nobody can tell whether they may use it');
   const requires: { id: string; range: string }[] = [];
@@ -153,6 +167,10 @@ function readPack(d: Record<string, unknown>, bytes: Uint8Array): V4Read {
     requires.push({ id: str(r.id), range: str(r.range, 60) });
   }
   if (d.provides !== undefined && !isObj(d.provides)) problems.push('what it provides is not readable');
+  if (!problems.length) {
+    const outside = outsideNamespace(d);
+    if (outside.length) problems.push(`it names entries outside its own namespace (${id.split('.')[0]}.): ${outside.slice(0, 5).join(', ')}${outside.length > 5 ? ` and ${outside.length - 5} more` : ''}`);
+  }
   if (problems.length) return { ok: false, code: 'bad-pack', message: 'That pack cannot be listed: ' + problems.join('; ') + '.', problems };
 
   const p = isObj(d.provides) ? d.provides : {};
@@ -448,3 +466,50 @@ export function providesLine(provides: Record<string, number>): string {
 
 /** A `contains` filter value from a query string: a known-shaped slug or nothing. */
 export const cleanContains = (raw: string | null) => (raw && /^[a-z0-9_]{1,40}$/.test(raw) ? raw : null);
+
+// ============================================================================================
+// ENTRY NAMESPACES (pack contract section 2): a copy of SSE4's `outsideNamespace` and `things`
+// (packages/ui-contract/src/pack-layering.ts), reading the same key table. An official `sse.*` pack
+// may name its entries bare; any other pack names each new thing under a by-id key with its maker
+// segment (`acme.ion` in `acme.drives`). A thing named in `replaces` is someone else's, on purpose.
+// ============================================================================================
+
+const byIdKeys = new Set((contentsTable as { keys: { key: string; rule: string }[] }).keys.filter((k) => k.rule === 'by_id').map((k) => k.key));
+const looksLikeId = (k: string) => k.includes('.') || k.includes('-');
+const sortedKeys = (m: Record<string, unknown>) => Object.keys(m).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+
+/** The (path, id) of every thing a family value defines; the same shapes as SSE4 and the kernel. */
+export function thingsOf(family: string, v: unknown): [string, string][] {
+  const shaped = (path: string, x: unknown): [string, string][] | null => {
+    if (Array.isArray(x) && x.length && x.every((e) => isObj(e) && typeof e.id === 'string')) return x.map((e) => [path, (e as { id: string }).id]);
+    if (isObj(x)) {
+      const ks = sortedKeys(x);
+      if (ks.length && ks.every((k) => isObj(x[k]) && looksLikeId(k))) return ks.map((k) => [path, k]);
+    }
+    return null;
+  };
+  const top = shaped(family, v);
+  if (top) return top;
+  const out: [string, string][] = [];
+  if (isObj(v)) for (const k of sortedKeys(v)) out.push(...(shaped(`${family}/${k}`, v[k]) ?? []));
+  return out;
+}
+
+/** Entries a pack names outside its own namespace, as `family/id`; empty for an `sse.*` pack. */
+export function outsideNamespace(d: Record<string, unknown>): string[] {
+  const id = typeof d.id === 'string' ? d.id : '';
+  if (id.startsWith('sse.')) return [];
+  const prefix = `${id.split('.')[0]}.`;
+  const replaced = new Set((Array.isArray(d.replaces) ? d.replaces : []).map((r) => (isObj(r) ? r.flow : null)));
+  const provides = isObj(d.provides) ? d.provides : {};
+  const other = isObj(provides.other) ? provides.other : {};
+  const out: string[] = [];
+  for (const key of sortedKeys(other)) {
+    if (!byIdKeys.has(key)) continue;
+    for (const [path, thing] of thingsOf(key, other[key])) {
+      const at = `${path}/${thing}`;
+      if (!thing.startsWith(prefix) && !replaced.has(at)) out.push(at);
+    }
+  }
+  return out;
+}
