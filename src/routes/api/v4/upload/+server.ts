@@ -1,4 +1,5 @@
-// PUBLISH AN SSE4 CAMPAIGN OR PACK (D-98). One JSON file: a campaign save or a pack manifest.
+// PUBLISH AN SSE4 CAMPAIGN OR PACK (D-98). Older route: the share page now posts every file to
+// /api/upload, which sends SSE4 files to the same publish (D-114). One JSON file: a campaign save or a pack manifest.
 //
 // The same gates as a V3 upload (account state, size, the new-account wait, the daily allowance) and
 // the same attestation; a pack for a named setting carries the same fan-work statement (D-61).
@@ -9,11 +10,8 @@ import { loadGates } from '$lib/server/config';
 import { checkPreflight } from '$lib/server/gates';
 import { whyNotContributing } from '$lib/server/auth';
 import { gatesForTier } from '$lib/server/entitlements';
-import { publishV4 } from '$lib/server/v4';
-import { stagePush, releasePush } from '$lib/server/push';
-import { ATTESTATION_TEXT_VERSION } from '$lib/attestation';
-import { cleanSetting } from '$lib/fanWork';
 import { loadSite } from '$lib/server/site';
+import { publishV4Web, v4Shown } from '$lib/server/v4upload';
 
 export const POST: RequestHandler = async ({ request, platform, locals, url }) => {
   const env = platform?.env;
@@ -36,37 +34,11 @@ export const POST: RequestHandler = async ({ request, platform, locals, url }) =
   if (refusal) return json({ ok: false, ...refusal }, { status: 429 });
 
   const bytes = new Uint8Array(await file.arrayBuffer());
+  // The same publish the one uploader uses (D-114); this route stays for older callers.
+  if (!v4Shown(gates, viewer)) return json({ ok: false, code: 'v4-hidden', message: 'Sharing Star System Explorer 4 files opens soon.' }, { status: 403 });
   const siteUrl = (await loadSite(sb, url)).url;
-  // ONE PATH FOR EVERY PUBLISH (D-110): the web upload is a push of one file, staged and released at
-  // once, so it lands on a listing like a push from the app. Before 0048 runs it publishes the old way.
-  const staged = await stagePush(env, sb, viewer!, {
-    files: [{ name: file.name, bytes, fingerprint: (form.get('fingerprint') as string | null)?.trim() || null }], pictures: [],
-    listing: { title: form.get('title'), summary: form.get('summary'), fanSetting: form.get('fanSetting') },
-    maxBytes: gates.max_bundle_bytes, attestationVersion: ATTESTATION_TEXT_VERSION, siteUrl
-  });
-  if (staged.ok) {
-    const released = await releasePush(env, sb, viewer!, staged.push.id, siteUrl);
-    if (!released.ok) return json({ ok: false, code: released.code, message: released.message }, { status: released.status });
-    const first = released.items[0];
-    return json({ ok: true, slug: first?.slug, listing: first?.listing, kind: staged.items[0]?.kind });
-  }
-  if (staged.code !== 'not-ready') {
-    const problems = staged.items[0]?.problems ?? staged.problems;
-    return json({ ok: false, code: staged.code, message: problems.length === 1 ? problems[0] : staged.message + ' ' + problems.join(' '), problems }, { status: staged.status });
-  }
-
-  const result = await publishV4(env, sb, viewer!, bytes, {
-    maxBytes: gates.max_bundle_bytes,
-    fanSetting: cleanSetting(form.get('fanSetting')),
-    attestationVersion: ATTESTATION_TEXT_VERSION,
-    title: form.get('title') as string | null,
-    summary: form.get('summary') as string | null,
-    siteUrl,
-    fingerprint: form.get('fingerprint') as string | null
-  });
-  if (!result.ok) {
-    const { status, ...body } = result;
-    return json(body, { status });
-  }
-  return json(result);
+  const r = await publishV4Web(env, sb, viewer!, gates, bytes, file.name, {
+    fanSetting: form.get('fanSetting'), title: form.get('title'), summary: form.get('summary'), fingerprint: form.get('fingerprint')
+  }, siteUrl);
+  return json(r.body, { status: r.status });
 };

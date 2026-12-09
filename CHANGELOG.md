@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.80.0 - 2026-12-09
+
+**One place to share.** "Share something from SSE" takes any file: a Star System Explorer 3 map goes
+through exactly as before, and an SSE4 campaign or pack is recognised and published, with its title and
+summary filled in from the file for you to change. A new version of a pack is the same upload. The
+separate SSE4 upload page is gone (its old address leads here), and nobody is asked for a pack
+fingerprint any more. **SSE4 is hidden for now:** a new switch on Admin > Gates hides SSE4 packs and
+campaigns from the shelves, the share page and maker pages for everyone but admins, until the owner
+turns it on. Links, downloads and SSE4 itself keep working. Needs database change 0051 for the switch
+to appear; until then SSE4 stays hidden.
+
 ## 0.79.0 - 2026-12-09
 
 **SSE4 cards say what's inside.** A card used to list a pack's plumbing ("6 credits, 8 files, 1285

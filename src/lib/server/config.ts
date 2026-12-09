@@ -21,6 +21,8 @@ export interface Gates {
   device_pairing_enabled: boolean;
   /** Extra addresses SSE4 may push from, beyond the built-in production and beta ones (0048, cors.ts). */
   app_origins: string[];
+  /** Whether SSE4 things show on the site's pages (0051, D-114). Off: admins only; links, downloads and the app still work. */
+  v4_shown: boolean;
   device_code_ttl_seconds: number;
   device_poll_interval_seconds: number;
   debug_uploads_enabled: boolean;
@@ -146,6 +148,8 @@ export const GATE_FALLBACKS: Gates = {
   recommend_resave_below_version: '',
   device_pairing_enabled: true,
   app_origins: [],
+  // Off until the owner turns it on (Alex 9 Dec 2026: "a v4 switch under admin that hides the v4 stuff for now").
+  v4_shown: false,
   device_code_ttl_seconds: 600,
   device_poll_interval_seconds: 5,
   debug_uploads_enabled: true,

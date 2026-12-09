@@ -27,7 +27,7 @@
 <p class="lede">
   Everything on Explorers: packs and campaigns for Star System Explorer 4, and the V3 library of
   starmaps and systems. A pack adds to a campaign: a setting's ships and bases, a game's rules, new
-  physics, a vocabulary or a look. <a href="/upload/v4">Share your own</a>.
+  physics, a vocabulary or a look. <a href="/upload">Share your own</a>.
 </p>
 
 <form class="search" method="GET" action="/shelves" role="search">

@@ -58,6 +58,20 @@
   Every limit the hub enforces is a row here. Changes take effect on the next request - no deploy.
   Values are JSON: <code>true</code>, <code>false</code>, a number, or a string in quotes.
 </p>
+<!-- THE SSE4 SWITCH (D-114, Alex 9 Dec 2026): hides SSE4 from the site's pages for everyone but
+     admins. A display setting: direct links, downloads and the app's routes keep working. -->
+{#if data.rows.some((r) => r.key === 'v4_shown')}
+  {@const on = data.rows.find((r) => r.key === 'v4_shown')?.value === true}
+  <form method="POST" action="?/set" class="panel v4-switch">
+    <input type="hidden" name="key" value="v4_shown" />
+    <input type="hidden" name="value" value={on ? 'false' : 'true'} />
+    <strong>SSE4 on Explorers: {on ? 'shown to everyone' : 'hidden (admins only)'}</strong>
+    <button type="submit" class:primary={!on}>{on ? 'Hide SSE4' : 'Show SSE4 to everyone'}</button>
+    <span class="note">Hidden means off the shelves, the share page and maker pages. Links, downloads and SSE4 itself keep working.</span>
+  </form>
+{:else}
+  <p class="panel v4-switch"><strong>SSE4 on Explorers: hidden (admins only).</strong> The switch appears here once database change 0051 has run.</p>
+{/if}
 <p class="v4-note"><strong>SSE4:</strong> SSE4 uploads obey max_bundle_bytes, uploads_per_user_per_day (and its trusted twin) and new_account_cooldown_hours, and count in the daily allowance. zips_allowed does not apply to them: an SSE4 file is one JSON file with no pictures.</p>
 
 <div class="panel notice">
@@ -190,6 +204,7 @@
 </table>
 
 <style>
+  .v4-switch { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
   .v4-note { color: var(--ink-dim); font-size: 0.9rem; margin: 0 0 14px; max-width: 72ch; }
   h1 { margin: 0 0 6px; }
   .lede { color: var(--ink-dim); margin: 0 0 18px; max-width: 66ch; }

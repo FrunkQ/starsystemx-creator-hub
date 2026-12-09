@@ -110,10 +110,11 @@
   {/if}
 </div>
 
+{#if data.v4Shown}
 <div class="panel">
   <h2>Your SSE4 packs and campaigns</h2>
   {#if !data.v4.length}
-    <p class="muted">Nothing yet. <a href="/upload/v4">Share a pack or a campaign</a>.</p>
+    <p class="muted">Nothing yet. <a href="/upload">Share a pack or a campaign</a>.</p>
   {:else}
     <p class="muted">Open one to edit its listing or take it off the shelf. The file itself changes only with a new version.</p>
     <table>
@@ -131,6 +132,7 @@
     </table>
   {/if}
 </div>
+{/if}
 
 <div class="panel">
   <h2>Badges</h2>
