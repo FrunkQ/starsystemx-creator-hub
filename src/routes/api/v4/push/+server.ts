@@ -3,7 +3,7 @@
 // (cors.ts, hooks.server.ts) with its device pairing token. The same gates as the web upload: account
 // state, the new-account wait, the daily allowance (one push counts once, at release) and size.
 //
-// Body: { files: [{ name, base64, fingerprint?, holds?, sketch? }], listing?: { title?, summary?, licence?, fanSetting?,
+// Body: { files: [{ name, base64, fingerprint?, holds?, sketch? }], listing?: { title?, summary?, licence?, fanSetting?, screen?,
 // whatChanged? }, pictures?: [{ base64, mime, for?, caption?, cover?, file? }], attest: true, release?: true }
 // Answer: { ok, push: { id, expiresAt, state } | null, items, problems }. With release: true and no
 // problems it is released in the same call.

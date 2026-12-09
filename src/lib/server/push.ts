@@ -39,7 +39,7 @@ export const PUSH_DAYS = 7;
 
 /** `holds`: what the file holds as SSE4 counted it, `{thing: count}` (holds.ts, D-113). */
 export interface PushFileIn { name: string; bytes: Uint8Array; fingerprint: string | null; holds?: unknown; sketch?: unknown }
-export interface PushListingIn { title?: unknown; summary?: unknown; licence?: unknown; fanSetting?: unknown; whatChanged?: unknown }
+export interface PushListingIn { title?: unknown; summary?: unknown; licence?: unknown; fanSetting?: unknown; whatChanged?: unknown; screen?: unknown }
 export interface PushPictureIn { bytes: Uint8Array; mime: unknown; for?: unknown; caption?: unknown; cover?: unknown; file?: unknown; auto?: unknown; look?: unknown; screen?: unknown }
 
 /** What the app shows for each file: the page as it will appear. */
@@ -142,7 +142,9 @@ export async function stagePush(
 
   const listingIn = {
     title: clean(input.listing.title, TITLE_MAX), summary: clean(input.listing.summary, SUMMARY_MAX),
-    licence: clean(input.listing.licence, 60), fan: cleanSetting(input.listing.fanSetting), whatChanged: clean(input.listing.whatChanged, 300)
+    licence: clean(input.listing.licence, 60), fan: cleanSetting(input.listing.fanSetting), whatChanged: clean(input.listing.whatChanged, 300),
+    // The screen the store's card is drawn on (D-113): night, amber, mono or green; left out keeps the card's.
+    screen: cleanScreen(input.listing.screen)
   };
   let campaignLicence: LicenceId | null = null;
   if (listingIn.licence) {
@@ -336,7 +338,7 @@ export async function releasePush(env: HubEnv, sb: Db, viewer: Viewer, pushId: s
   const out = (data ?? []) as { item_id: string; slug: string; listing_id: string; revision: number | null }[];
   const { data: listings } = await sb.from('v4_listings').select('id, slug').in('id', out.map((o) => o.listing_id));
   const slugOf = new Map((listings ?? []).map((l) => [l.id, l.slug]));
-  const { data: push } = await sb.from('v4_pushes').select('expires_at, files, pictures').eq('id', pushId).maybeSingle();
+  const { data: push } = await sb.from('v4_pushes').select('expires_at, files, pictures, listing').eq('id', pushId).maybeSingle();
   // The pictures enter the review ledger now that they are public (trusted makers' are approved on
   // arrival, D-78), and every listing touched gets its card drawn again from its newest version.
   const pics = ((push?.pictures ?? []) as { sha256: string; mime: string; bytes: number }[]);
@@ -351,7 +353,11 @@ export async function releasePush(env: HubEnv, sb: Db, viewer: Viewer, pushId: s
     }
   }
   const label = new URL(siteUrl).host;
-  for (const lid of [...new Set(out.map((o) => o.listing_id))]) await ensureCard(env, sb, lid, label);
+  // The listing's chosen screen goes to the first file's listing, the one the listing fields describe.
+  const cardScreen = cleanScreen((push?.listing as { screen?: unknown } | null)?.screen);
+  for (const lid of [...new Set(out.map((o) => o.listing_id))]) {
+    await ensureCard(env, sb, lid, label, lid === out[0]?.listing_id && cardScreen ? cardScreen : undefined);
+  }
   const bytes = ((push?.files ?? []) as StagedFile[]).reduce((n, f) => n + (f.row?.byte_size ?? 0), 0);
   // One push counts once against the daily allowance (gates.ts reads upload_events).
   await sb.from('upload_events').insert({
