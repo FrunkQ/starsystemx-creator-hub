@@ -20,6 +20,7 @@
 // of the three, so the published campaign still opens at the hash it was saved with.
 // ============================================================================================
 
+import { holdsLine, THINGS } from './holds';
 import { Gunzip } from 'fflate';
 import { aboutOf } from './packLabel';
 import contentsTable from './pack-contents.json';
@@ -464,7 +465,7 @@ export function containsOf(provides: Record<string, unknown>): Record<string, nu
   const out: Record<string, number> = {};
   const add = (key: string, v: unknown) => {
     const slug = containsSlug(key);
-    if (!slug) return;
+    if (!slug || slug === 'contents' || slug === 'files') return;
     const n = amount(key, slug, v);
     if (n > 0) out[slug] = ONE_EACH.has(slug) ? 1 : (out[slug] ?? 0) + n;
   };
@@ -474,16 +475,37 @@ export function containsOf(provides: Record<string, unknown>): Record<string, nu
 }
 
 /** A slug in words, plural: "ship styles". Unknown slugs read as themselves. */
-export const containsLabel = (slug: string) => (CONTAINS[slug] ?? guessWords(slug))[1];
+export const containsLabel = (slug: string) => (CONTAINS[slug] ?? THINGS[slug] ?? guessWords(slug))[1];
 
-/** "3 templates, 1 dressing rule", in CONTAINS order, then anything else alphabetically. */
-export function providesLine(provides: Record<string, number>): string {
+/**
+ * Slugs that are a pack's plumbing, not what it holds (Alex 9 Dec 2026, D-113): how the pack is put
+ * together (files, the bundle's contents map), who it credits (shown on its own), and the In memory
+ * lists, which are respectful history and never content to advertise. Kept in `provides` for older
+ * rows; never shown in a "holds" line or offered as a shelf filter.
+ */
+export const PLUMBING = new Set(['contents', 'files', 'credit', 'credits', 'notice', 'sources', 'memorials', 'in_memory', 'gm_notes', 'real_data']);
+
+/** "3 templates, 1 dressing rule", in CONTAINS order, then anything else alphabetically; plumbing left out. */
+export function providesLine(provides: Record<string, number>, max = Infinity): string {
   const order = Object.keys(CONTAINS);
   const rank = (k: string) => (order.includes(k) ? order.indexOf(k) : order.length);
-  return Object.entries(provides)
+  return Object.entries(provides ?? {})
+    .filter(([k, n]) => !PLUMBING.has(k) && n > 0)
     .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+    .slice(0, max)
     .map(([k, n]) => `${n} ${(CONTAINS[k] ?? guessWords(k))[n === 1 ? 0 : 1]}`)
     .join(', ');
+}
+
+/**
+ * The card's "what's inside" line (D-113): what SSE4 counted (`holds`) when it sent one, else, for a
+ * pack, the store's own count of its manifest with the plumbing left out. A campaign with no `holds`
+ * gets '' and its card says how many events it has instead.
+ */
+export function whatItHolds(it: { kind: string; holds?: Record<string, number> | null; provides?: Record<string, number> | null }, max = 6): string {
+  const h = holdsLine(it.holds, max);
+  if (h) return h;
+  return it.kind === 'pack' ? providesLine(it.provides ?? {}, max) : '';
 }
 
 /** A `contains` filter value from a query string: a known-shaped slug or nothing. */

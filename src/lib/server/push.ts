@@ -20,6 +20,9 @@ import { contentsOf, type ContentRow } from '$lib/v4/contents';
 import { licenceIdOf, checkBuiltOn, flatBuiltOn, DEFAULT_LICENCE, LICENCE_IDS, type LicenceId, type ServedSource } from '$lib/v4/licence';
 import { pictureProblems, MAX_PICTURES } from '$lib/v4/picture';
 import { aboutOf } from '$lib/v4/packLabel';
+import { cleanHolds } from '$lib/v4/holds';
+import { cleanSketch } from '$lib/v4/sketch';
+import { cleanLook, cleanScreen } from '$lib/v4/screens';
 import { cleanSetting } from '$lib/fanWork';
 import { sha256Hex } from '$lib/bundle/hash';
 import * as audit from './audit';
@@ -34,9 +37,10 @@ export const MAX_PUSH_FILES = 8;
 export const MAX_PUSH_BYTES = 64 * 1024 * 1024;
 export const PUSH_DAYS = 7;
 
-export interface PushFileIn { name: string; bytes: Uint8Array; fingerprint: string | null }
+/** `holds`: what the file holds as SSE4 counted it, `{thing: count}` (holds.ts, D-113). */
+export interface PushFileIn { name: string; bytes: Uint8Array; fingerprint: string | null; holds?: unknown; sketch?: unknown }
 export interface PushListingIn { title?: unknown; summary?: unknown; licence?: unknown; fanSetting?: unknown; whatChanged?: unknown }
-export interface PushPictureIn { bytes: Uint8Array; mime: unknown; for?: unknown; caption?: unknown; cover?: unknown; file?: unknown; auto?: unknown }
+export interface PushPictureIn { bytes: Uint8Array; mime: unknown; for?: unknown; caption?: unknown; cover?: unknown; file?: unknown; auto?: unknown; look?: unknown; screen?: unknown }
 
 /** What the app shows for each file: the page as it will appear. */
 export interface PushItem {
@@ -175,6 +179,8 @@ export async function stagePush(
       attestation_text_version: input.attestationVersion, attested_at: now, created_at: now, updated_at: now
     };
     let fingerprint: string | null = null;
+    const holds = cleanHolds(x.f.holds);
+    const sketch = item.kind === 'campaign' ? cleanSketch(x.f.sketch) : null;
     let licenceId: LicenceId | null;
     let listing: StagedFile['listing'];
     let contents: ContentRow[] = [];
@@ -252,7 +258,7 @@ export async function stagePush(
     const row = item.kind === 'pack' ? packRow(item, base, out.slug!) : campaignRow(item, base, out.slug!);
     staged[x.index] = {
       name: out.name, listing, contents,
-      row: { ...row, ...(fingerprint ? { pack_fingerprint: fingerprint } : {}), licence_id: licenceId, built_on: item.builtOn },
+      row: { ...row, ...(fingerprint ? { pack_fingerprint: fingerprint } : {}), ...(holds ? { holds } : {}), ...(sketch ? { sketch } : {}), licence_id: licenceId, built_on: item.builtOn },
       preview: out
     };
     allContents[x.index] = contents;
@@ -280,7 +286,8 @@ export async function stagePush(
     const sha256 = await sha256Hex(p.bytes);
     const cover = !coverSet && p.cover === true && !forId;
     if (cover) coverSet = true;
-    pictures.push({ file, sha256, mime: info.mime, width: info.width, height: info.height, bytes: p.bytes.length, thing_id: forId, caption: clean(p.caption, 200) || null, cover, auto: p.auto === true, position: i });
+    pictures.push({ file, sha256, mime: info.mime, width: info.width, height: info.height, bytes: p.bytes.length, thing_id: forId, caption: clean(p.caption, 200) || null, cover, auto: p.auto === true, position: i,
+      look: cleanLook(p.look), screen: cleanScreen(p.screen) === 'night' ? null : cleanScreen(p.screen) });
     toStore.push({ sha256, bytes: p.bytes, mime: info.mime });
   }
   const known = await ledger.lookup(sb, toStore.map((t) => t.sha256)).catch(() => new Map<string, ledger.ReviewState>());
@@ -335,6 +342,13 @@ export async function releasePush(env: HubEnv, sb: Db, viewer: Viewer, pushId: s
   const pics = ((push?.pictures ?? []) as { sha256: string; mime: string; bytes: number }[]);
   if (pics.length) {
     await ledger.registerNovel(sb, pics.map((p) => ({ sha256: p.sha256, kind: 'image' as const, byte_size: p.bytes, mime: p.mime })), false, await isTrusted(sb, viewer.id));
+  }
+  // Look and screen (D-113) are set after the release, so v4_release_push needs no change for them.
+  for (const p of (push?.pictures ?? []) as { sha256: string; file: number; look?: string | null; screen?: string | null }[]) {
+    const lid = out[p.file]?.listing_id;
+    if (lid && (p.look || p.screen)) {
+      await sb.from('v4_listing_pictures').update({ look: p.look ?? null, screen: p.screen ?? null } as never).eq('listing_id', lid).eq('sha256', p.sha256);
+    }
   }
   const label = new URL(siteUrl).host;
   for (const lid of [...new Set(out.map((o) => o.listing_id))]) await ensureCard(env, sb, lid, label);

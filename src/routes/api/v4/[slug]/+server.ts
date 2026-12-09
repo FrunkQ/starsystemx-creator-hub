@@ -41,7 +41,7 @@ export const GET: RequestHandler = async ({ platform, params, url, setHeaders })
     badges: v4Badges(item),
     pack: item.kind === 'pack' ? {
       id: item.pack_id, version: item.pack_version, kinds: item.pack_kinds, fictional: item.fictional,
-      licence: item.licence, kernelRange: item.kernel_range, requires: item.requires, provides: item.provides,
+      licence: item.licence, kernelRange: item.kernel_range, requires: item.requires, provides: item.provides, holds: item.holds ?? null,
       // SSE4's fingerprint as reported at publish (0047), never checked here: SSE4 checks it after download.
       fingerprint: item.pack_fingerprint ?? null
     } : null,

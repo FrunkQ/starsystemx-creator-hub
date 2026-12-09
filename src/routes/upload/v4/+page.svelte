@@ -45,6 +45,8 @@
   A campaign save or a pack from Star System Explorer 4. Packs go on their shelf (universe, game
   system, physics, tag set, looks); campaigns go beside them. Your GM record and undo history are
   taken out of a campaign before it is stored. A V3 map? <a href="/upload">Use the ordinary upload</a>.
+  <strong>A new version of a pack you already published?</strong> Upload it here: the same pack id with a
+  higher version number joins the same page as its newest version, and the old versions stay as they were.
 </p>
 
 <form class="panel" onsubmit={submit}>

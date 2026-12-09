@@ -34,6 +34,8 @@ export interface CardFacts {
   /** Ship silhouettes: a name and a relative size (mass when known). */
   ships: { name: string; size: number | null }[];
   fan: boolean;
+  /** The screen it is drawn on (D-113): one of the cover palettes; night when left out. */
+  screen?: 'night' | 'amber' | 'mono' | 'green';
 }
 
 function rng(seed: number): () => number {
@@ -85,7 +87,7 @@ function ship(r: Raster, x: number, y: number, s: number, c: RGB, glow: RGB, see
 }
 
 export function renderV4Card(f: CardFacts): Uint8Array {
-  const p = PALETTE.night;
+  const p = PALETTE[f.screen ?? 'night'] ?? PALETTE.night;
   const r = new Raster(COVER_W, COVER_H);
   r.gradient(p.bgTop, p.bgBottom);
   const seed = fnv(f.title + '|' + (f.creator ?? ''));

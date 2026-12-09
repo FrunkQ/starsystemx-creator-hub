@@ -48,7 +48,7 @@
   }
 </script>
 
-<svelte:head><title>{data.replacing ? 'Upload a new version' : 'Share a map'} - {data.site.name}</title></svelte:head>
+<svelte:head><title>{data.replacing ? 'Upload a new version' : 'Share something from SSE'} - {data.site.name}</title></svelte:head>
 
 {#if data.replacing}
   <h1>Upload a new version</h1>
@@ -59,10 +59,13 @@
     the cover, or a card you designed, is kept.
   </p>
 {:else}
-  <h1>Share a map</h1>
+  <h1>Share something from SSE</h1>
+  <div class="which">
+    <a class="button primary" href="/upload/v4">From SSE4: a campaign, a pack, or a new version of one</a>
+    <span class="dim">or upload a Star System Explorer 3 map below.</span>
+  </div>
   <p class="lede">
-    Upload a save from Star System Explorer and it gets a page anyone can download from in one click.
-    A campaign or pack from Star System Explorer 4? <a href="/upload/v4">Share it on the shelves</a>.
+    Upload a save from Star System Explorer 3 and it gets a page anyone can download from in one click.
   </p>
 {/if}
 
@@ -235,6 +238,7 @@
 {/if}
 
 <style>
+  .which { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 0 0 16px; }
   h1 { margin: 0 0 6px; }
   .problem { margin: 0 0 10px; }
   .problem p { margin: 0 0 4px; }

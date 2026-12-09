@@ -8,6 +8,11 @@ import { gunzipSync } from 'node:zlib';
 import { licenceIdOf, effectiveLicence, readBuiltOn, checkBuiltOn, flatBuiltOn } from '../src/lib/v4/licence';
 import { applyGoes, answerFor, GOES, type GoesTable } from '../src/lib/v4/goes';
 import { contentsOf } from '../src/lib/v4/contents';
+import { cleanHolds, holdsLine } from '../src/lib/v4/holds';
+import { cleanSketch, sketchNodes, sketchCounts } from '../src/lib/v4/sketch';
+import { screenMatrix, screenStyle, cleanScreen, cleanLook } from '../src/lib/v4/screens';
+import { renderCover, DEFAULT_COVER_OPTIONS, systemLayout, tinted, PALETTE } from '../src/lib/cover/generate';
+import { whatItHolds, providesLine, containsOf } from '../src/lib/v4/read';
 import { pictureInfo, pictureProblems } from '../src/lib/v4/picture';
 import { readV4 } from '../src/lib/v4/read';
 import { isAppApi, isAppOrigin, appCors } from '../src/lib/server/cors';
@@ -340,5 +345,81 @@ describe('the store card (D-111)', () => {
     const a = renderV4Card(facts), b = renderV4Card(facts);
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
     expect(pictureInfo(a)).toEqual({ mime: 'image/png', width: 1200, height: 630 });
+  });
+});
+
+describe('what a listing holds (D-113)', () => {
+  it('keeps only known things with whole counts, and names them in plain words', () => {
+    const h = cleanHolds({ planets: 8, moons: 214, stars: 1, wormholes: 3, people: 801.5, craft: -1, ships: '9', flight_logs: 1285 });
+    expect(h).toEqual({ planets: 8, moons: 214, stars: 1, flight_logs: 1285 });
+    expect(holdsLine(h)).toBe('1 star, 8 planets, 214 moons, 1,285 flight logs');
+    expect(cleanHolds({ nothing: 1 })).toBeNull();
+    expect(cleanHolds([1, 2])).toBeNull();
+  });
+  it("never shows a pack's plumbing: Sol today's old card line", () => {
+    const old = { calendars: 1, crews: 1, credit: 6, memorials: 1, in_memory: 1, files: 8, contents: 1285 };
+    const line = providesLine(old);
+    expect(line).not.toMatch(/credit|memorial|in memory|file|contents/);
+    expect(line).toBe('1 calendar, 1 crew');
+    expect(whatItHolds({ kind: 'pack', provides: old, holds: { people: 801, stations: 16, craft: 13 } })).toBe('16 stations, 13 craft, 801 people');
+    expect(whatItHolds({ kind: 'campaign', provides: { gm_notes: 1 } })).toBe('');
+  });
+  it("does not count a bundle's files map or contents map as things", () => {
+    const c = containsOf({ other: { files: { a: 'a.json', b: 'b.json' }, contents: { 'a.json': {}, 'b.json': {} }, calendar: { id: 'g' } } });
+    expect(c).toEqual({ calendars: 1 });
+  });
+});
+
+describe('one picture system (D-113)', () => {
+  const sol = {
+    star: { name: 'Sun', kind: 'G2V' },
+    bodies: [
+      { name: 'Earth', kind: 'planet', a_au: 1, radius_km: 6371 },
+      { name: 'Moon', kind: 'moon', a_au: 0.00257, parent: 'Earth' },
+      { name: 'Jupiter', kind: 'planet', a_au: 5.2, radius_km: 69911 },
+      { name: 'Main belt', kind: 'belt', a_au: 2.7 },
+      { name: 'ISS', kind: 'station', a_au: 1, parent: 'Earth' },
+      { name: 'Oddity', kind: 'wormhole', a_au: 40 },
+      ...Array.from({ length: 300 }, (_, i) => ({ name: 'rock ' + i, kind: 'comet', a_au: 50 + i }))
+    ]
+  };
+  it('cleans a sketch: 200 bodies at most, unknown kinds drawn as planets, moons on their planet', () => {
+    const sk = cleanSketch(sol)!;
+    expect(sk.bodies.length).toBe(200);
+    expect(sk.bodies.find((b) => b.name === 'Oddity')!.kind).toBe('planet');
+    const nodes = sketchNodes(sk);
+    const earth = nodes.find((n) => n.name === 'Earth')!;
+    expect(nodes.find((n) => n.name === 'Moon')!.parent_id).toBe(earth.node_id);
+    expect(nodes.find((n) => n.name === 'ISS')!.role_hint).toBeNull();
+    expect(systemLayout(nodes).centre).toBe('star');
+    expect(sketchCounts(sk).constructs).toBe(1);
+    expect(cleanSketch({ bodies: [] })).toBeNull();
+    expect(cleanSketch('junk')).toBeNull();
+  });
+  it('draws a campaign diagram from its sketch, the same bytes for the same sketch, per screen', () => {
+    const sk = cleanSketch(sol)!;
+    const facts = { title: 'Kestrel Reach', creator: 'Frunk', label: 'explorers.starsystemx.com', url: 'https://explorers.starsystemx.com/l/k', kind: 'system' as const, systems: 1, ...sketchCounts(sk), nodes: sketchNodes(sk) };
+    const a = renderCover(facts, { ...DEFAULT_COVER_OPTIONS, palette: 'green' });
+    const b = renderCover(facts, { ...DEFAULT_COVER_OPTIONS, palette: 'green' });
+    const c = renderCover(facts, { ...DEFAULT_COVER_OPTIONS, palette: 'amber' });
+    expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
+    expect(Buffer.from(a).equals(Buffer.from(c))).toBe(false);
+  });
+  it("puts a photo on the green phosphor by luminance: white is the card's tint, black stays near black", () => {
+    const m = screenMatrix('green').split(' ').map(Number);
+    const apply = (c: number[]) => [0, 1, 2].map((row) => Math.round(255 * (m[row * 5] * c[0] / 255 + m[row * 5 + 1] * c[1] / 255 + m[row * 5 + 2] * c[2] / 255 + m[row * 5 + 4])));
+    expect(apply([255, 255, 255])).toEqual(tinted([255, 255, 255], PALETTE.green));
+    expect(Math.max(...apply([0, 0, 0]))).toBeLessThanOrEqual(12);
+    expect(apply([0, 200, 0])[1]).toBeGreaterThan(apply([200, 0, 0])[1]);
+    expect(screenStyle('green')).toBe('filter: url(#screen-green)');
+    expect(screenStyle('night')).toBe('');
+    expect(screenStyle('pink')).toBe('');
+    expect(cleanScreen('amber')).toBe('amber');
+    expect(cleanScreen('pink')).toBeNull();
+    expect(cleanLook('vector')).toBe('vector');
+    expect(cleanLook('diagram')).toBeNull();
+  });
+  it('counts what a campaign holds for its players too', () => {
+    expect(holdsLine(cleanHolds({ planets: 3, chapters: 4, bookmarks: 1, postcards: 12 }))).toBe('3 planets, 4 chapters, 1 bookmark, 12 postcards');
   });
 });

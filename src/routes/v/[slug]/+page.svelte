@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { providesLine } from '$lib/v4/read';
+  import { whatItHolds } from '$lib/v4/read';
   import { fanWorkNotice } from '$lib/fanWork';
   import { sse4OpenUrl } from '$lib/addresses';
   import { enhance } from '$app/forms';
@@ -57,12 +57,13 @@
         <label>Title <input name="title" value={it.title} maxlength={data.limits.title} required /></label>
         <label>Summary <textarea name="summary" maxlength={data.limits.summary} rows="3">{it.summary ?? ''}</textarea></label>
         <label>Unofficial fan work of (leave empty if it is your own setting) <input name="fanSetting" value={it.fan_setting ?? ''} maxlength="60" /></label>
-        <p class="dim small">These belong to the listing. The published file and its SHA-256 never change; a new file is a new version.</p>
+        <p class="dim small">These belong to the listing. The published file and its SHA-256 never change; a new file is a new version (Upload a new version).</p>
         <div class="actions"><button class="primary" type="submit">Save</button><button type="button" onclick={() => (editing = false)}>Cancel</button></div>
       </form>
     {:else}
       <div class="actions">
         <button onclick={() => (editing = true)}>Edit listing</button>
+        <a class="button primary" href="/upload/v4">{it.kind === 'pack' ? 'Upload a new version' : 'Upload a new revision'}</a>
         {#if it.state === 'public'}
           <form method="POST" action="?/shelf" use:enhance><input type="hidden" name="on" value="0" /><button type="submit">Take off the shelf</button></form>
         {:else if it.state === 'withdrawn'}
@@ -88,7 +89,7 @@
   {#if it.kind === 'pack'}
     <dt>Pack</dt><dd class="mono">{it.pack_id} {it.pack_version}</dd>
     <dt>Kind</dt><dd>{it.pack_kinds.join(', ')}{#if it.fictional} · <strong>fictional physics</strong>: its results are marked fictional wherever they are used{/if}</dd>
-    <dt>Provides</dt><dd>{providesLine(it.provides) || 'nothing listed'}</dd>
+    <dt>Holds</dt><dd>{whatItHolds(it, 99) || 'nothing listed'}</dd>
     <dt>Needs</dt><dd>{#if it.requires.length}{#each it.requires as r, i (r.id)}<span class="mono">{r.id} {r.range}</span>{i < it.requires.length - 1 ? ', ' : ''}{/each}{:else}no other packs{/if}</dd>
     <dt>Kernel</dt><dd class="mono">{it.kernel_range}</dd>
     <dt>Licence</dt><dd>{it.licence}</dd>

@@ -3,7 +3,7 @@
 // (cors.ts, hooks.server.ts) with its device pairing token. The same gates as the web upload: account
 // state, the new-account wait, the daily allowance (one push counts once, at release) and size.
 //
-// Body: { files: [{ name, base64, fingerprint? }], listing?: { title?, summary?, licence?, fanSetting?,
+// Body: { files: [{ name, base64, fingerprint?, holds?, sketch? }], listing?: { title?, summary?, licence?, fanSetting?,
 // whatChanged? }, pictures?: [{ base64, mime, for?, caption?, cover?, file? }], attest: true, release?: true }
 // Answer: { ok, push: { id, expiresAt, state } | null, items, problems }. With release: true and no
 // problems it is released in the same call.
@@ -43,14 +43,14 @@ export const POST: RequestHandler = async ({ request, platform, locals, url }) =
   for (const [i, f] of filesRaw.entries()) {
     const bytes = isObj(f) ? fromBase64(f.base64) : null;
     if (!bytes) return bad(400, 'bad-file', `File ${i + 1} is not base64.`);
-    files.push({ name: isObj(f) && typeof f.name === 'string' ? f.name : `file ${i + 1}`, bytes, fingerprint: isObj(f) && typeof f.fingerprint === 'string' ? f.fingerprint : null });
+    files.push({ name: isObj(f) && typeof f.name === 'string' ? f.name : `file ${i + 1}`, bytes, fingerprint: isObj(f) && typeof f.fingerprint === 'string' ? f.fingerprint : null, holds: isObj(f) ? f.holds : undefined, sketch: isObj(f) ? f.sketch : undefined });
   }
   const picturesRaw = Array.isArray(body.pictures) ? body.pictures : [];
   const pictures: PushPictureIn[] = [];
   for (const [i, p] of picturesRaw.slice(0, MAX_PICTURES + 1).entries()) {
     const bytes = isObj(p) ? fromBase64(p.base64) : null;
     if (!bytes || !isObj(p)) return bad(400, 'bad-picture', `Picture ${i + 1} is not base64.`);
-    pictures.push({ bytes, mime: p.mime, for: p.for, caption: p.caption, cover: p.cover, file: p.file });
+    pictures.push({ bytes, mime: p.mime, for: p.for, caption: p.caption, cover: p.cover, file: p.file, auto: p.auto, look: p.look, screen: p.screen });
   }
 
   const sb = db(env);

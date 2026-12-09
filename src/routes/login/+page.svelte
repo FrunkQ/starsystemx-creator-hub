@@ -21,7 +21,7 @@
 {#if justJoined && !form?.message}
   <div class="panel notice">
     <h3>That is your email confirmed</h3>
-    <p>Sign in below and you are away. <a href="/upload">Share a map</a> whenever you like.</p>
+    <p>Sign in below and you are away. <a href="/upload">Share something from SSE</a> whenever you like.</p>
   </div>
 {/if}
 

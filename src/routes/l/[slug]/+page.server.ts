@@ -7,7 +7,7 @@ import { isStaff, whyNotContributing } from '$lib/server/auth';
 import { loadSite } from '$lib/server/site';
 import { loadListing, pictureUrl, askForRemoval, setListingShelf } from '$lib/server/listing';
 import { isServed } from '$lib/server/v4';
-import { providesLine } from '$lib/v4/read';
+import { whatItHolds } from '$lib/v4/read';
 import * as audit from '$lib/server/audit';
 import { ensureCard } from '$lib/server/pictures';
 
@@ -34,7 +34,7 @@ export const load: PageServerLoad = async ({ platform, params, locals, url }) =>
     coverSha: view.cover,
     chosenCover: view.listing.cover_sha256,
     pictures: view.pictures.map((p) => ({ ...p, url: pictureUrl(site.url, p.sha256) })),
-    newestLine: view.newest?.kind === 'pack' ? providesLine(view.newest.provides) : null,
+    newestLine: view.newest ? whatItHolds(view.newest, 99) || null : null,
     served: view.items.filter((i) => isServed(i.state)).map((i) => i.slug),
     metaUrl: `${site.url}/api/v4/listing/${view.listing.slug}`,
     newestMetaUrl: view.newest ? `${site.url}/api/v4/${view.newest.slug}` : null

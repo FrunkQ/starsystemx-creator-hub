@@ -4,7 +4,7 @@ import type { PageServerLoad } from './$types';
 import { error } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { V4_CARD_COLUMNS, type V4Card } from '$lib/server/v4';
-import { SHELVES, shelfOf, cleanContains, containsLabel, CONTAINS } from '$lib/v4/read';
+import { SHELVES, shelfOf, cleanContains, containsLabel, CONTAINS, PLUMBING } from '$lib/v4/read';
 import { tolerantSelect } from '$lib/server/tolerant';
 import { CARD_COLUMNS, CARD_OPTIONAL, orderCards, type CardRow } from '$lib/server/cards';
 import { V3_CONTAINS, V3_SHELF_SIZE, cleanSearch, matchesSearch } from '$lib/shelves';
@@ -18,7 +18,7 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url }) => {
   // campaign's revisions share a page, so the shelf shows the newest of each, linking to that page.
   // `listing_id` and `revision` exist once 0048 has run; before, packs group by their id alone.
   const { data, error: failed } = await tolerantSelect<unknown[]>(
-    V4_CARD_COLUMNS.split(',').map((c) => c.trim()), ['listing_id', 'revision'],
+    [...V4_CARD_COLUMNS.split(',').map((c) => c.trim()), 'holds'], ['listing_id', 'revision', 'holds'],
     (cols) => sb.from('v4_items').select(cols).eq('state', 'public').order('created_at', { ascending: false }).limit(300)
   );
   // A FAILED READ IS NOT AN EMPTY SHELF (27 Nov 2026): it showed "Nothing on the shelves yet" and
@@ -27,7 +27,7 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url }) => {
     console.error('shelves query failed', failed.message);
     throw error(503, 'The shelves could not be read right now.');
   }
-  const all = (data ?? []) as unknown as (V4Card & { listing_id?: string | null; revision?: number | null })[];
+  const all = (data ?? []) as unknown as (V4Card & { listing_id?: string | null; revision?: number | null; holds?: Record<string, number> | null })[];
   const listingIds = [...new Set(all.map((r) => r.listing_id).filter((x): x is string => !!x))];
   const { data: listingRows } = listingIds.length
     ? await sb.from('v4_listings').select('id, slug, state, title, summary, cover_sha256').in('id', listingIds)
@@ -35,8 +35,15 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url }) => {
   const listingOf = new Map((listingRows ?? []).map((l) => [l.id, l]));
   // A listing's cover on its card, only once the review ledger has approved it (D-111).
   const shownCovers = await ledger.approvedOnly(sb, (listingRows ?? []).map((l) => l.cover_sha256).filter((x): x is string => !!x)).catch(() => new Set<string>());
+  // The cover's screen (D-113), applied on the shelf as on the page; the store's card is already drawn
+  // in its screen. Before 0050 there is none.
+  const coverShas = [...shownCovers];
+  const { data: screenRows, error: noScreen } = coverShas.length
+    ? await sb.from('v4_listing_pictures').select('listing_id, sha256, screen, source').in('sha256', coverShas)
+    : { data: [], error: null };
+  const screenOf = new Map(noScreen ? [] : ((screenRows ?? []) as { listing_id: string; sha256: string; screen: string | null; source: string }[]).map((p) => [p.listing_id + p.sha256, p.source === 'card' ? null : p.screen]));
   const seen = new Set<string>();
-  const rows: (V4Card & { href: string; revision?: number | null; cover: string | null })[] = [];
+  const rows: (V4Card & { href: string; revision?: number | null; cover: string | null; coverScreen: string | null })[] = [];
   for (const r of all) {
     const l = r.listing_id ? listingOf.get(r.listing_id) : undefined;
     if (l && l.state !== 'public') continue; // its maker took the whole listing off the shelf
@@ -45,7 +52,7 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url }) => {
     seen.add(key);
     const href = l ? '/l/' + l.slug : r.kind === 'pack' && r.pack_id ? '/l/' + r.pack_id : '/v/' + r.slug;
     const cover = l?.cover_sha256 && shownCovers.has(l.cover_sha256) ? '/asset/' + l.cover_sha256 : null;
-    rows.push({ ...r, title: l?.title ?? r.title, summary: l?.summary ?? r.summary, href, cover });
+    rows.push({ ...r, title: l?.title ?? r.title, summary: l?.summary ?? r.summary, href, cover, coverScreen: l && cover ? screenOf.get(l.id + l.cover_sha256) ?? null : null });
   }
   const ids = [...new Set(rows.map((r) => r.creator_id))];
   const { data: people } = ids.length ? await sb.from('creators').select('id, handle, display_name').in('id', ids) : { data: [] };
@@ -55,20 +62,23 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url }) => {
   // THE "CONTAINS" FILTER (example-packs note, question 6): one row of choices, read from what the
   // listed packs actually carry, and it narrows every shelf at once. Only what is present is offered.
   const tally = new Map<string, number>();
-  for (const c of cards) for (const slug of Object.keys(c.provides ?? {})) tally.set(slug, (tally.get(slug) ?? 0) + 1);
+  // Plumbing is never a choice (D-113); what SSE4 counted joins in, under the V3 pills' names.
+  const carried = (c: { provides?: Record<string, number> | null; holds?: Record<string, number> | null }) =>
+    new Set([...Object.keys(c.provides ?? {}).filter((s) => !PLUMBING.has(s)), ...Object.keys(c.holds ?? {})]);
+  for (const c of cards) for (const slug of carried(c)) tally.set(slug, (tally.get(slug) ?? 0) + 1);
   const order = Object.keys(CONTAINS);
   const rank = (k: string) => (order.includes(k) ? order.indexOf(k) : order.length);
   const choices = [...tally.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
     .map(([slug, packs]) => ({ slug, label: containsLabel(slug), packs }));
   // The V3 maps' own "contains" pills, offered beside the packs' (a fixed list, so no extra read).
-  for (const t of V3_CONTAINS) if (!choices.some((c) => c.slug === t.slug)) choices.push({ slug: t.slug, label: t.label, packs: 0 });
+  for (const t of V3_CONTAINS) if (!choices.some((c) => c.slug === t.slug || c.slug === t.slug.replace(/-/g, '_'))) choices.push({ slug: t.slug, label: t.label, packs: 0 });
   const rawContains = url.searchParams.get('contains');
   const v3Tag = V3_CONTAINS.find((t) => t.slug === rawContains) ?? null;
   const contains = cleanContains(rawContains) ?? v3Tag?.slug ?? null;
   // ONE SEARCH FOR EVERY SHELF (SP17): titles and summaries, V4 here in the Worker (the V4 rows are
   // already in hand), V3 in the database the way Browse does it.
   const q = cleanSearch(url.searchParams.get('q'));
-  const shown = cards.filter((c) => (!contains || (c.provides ?? {})[contains]) && matchesSearch(q, c.title, c.summary));
+  const shown = cards.filter((c) => (!contains || carried(c).has(contains.replace(/-/g, '_'))) && matchesSearch(q, c.title, c.summary));
 
   // THE V3 LIBRARY AS TWO SHELVES (SP17, store packs design 9.6): "Starmaps (V3)" and "Systems (V3)",
   // read from `systems` as it is, nothing moved or rewritten. A short shelf each, most loved first,
