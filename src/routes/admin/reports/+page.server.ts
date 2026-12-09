@@ -5,7 +5,8 @@ import type { Db } from '$lib/server/database.types';
 import { loadGates } from '$lib/server/config';
 import * as accounts from '$lib/server/accounts';
 import * as audit from '$lib/server/audit';
-import { isStaff } from '$lib/server/auth';
+import { isStaff, isAdmin } from '$lib/server/auth';
+import { setV4State } from '$lib/server/v4';
 
 // Reports, and what to do about them (D-33). A picture report is settled in the review queue;
 // a map report by taking the map down or dismissing it; a comment report by removing the
@@ -34,7 +35,26 @@ export const load: PageServerLoad = async ({ platform, locals }) => {
     .select('id, reason, detail, created_at, v4_items(slug, title)')
     .eq('state', 'open').order('created_at', { ascending: false }).limit(100);
 
+  // "ASK FOR REMOVAL" (D-110): makers' requests to the owner, who alone removes. Before 0048 there is
+  // no table, and the page loads without them.
+  const { data: asks } = await sb.from('v4_removal_requests')
+    .select('id, reason, created_at, listing_id, item_id, creator_id').eq('state', 'open').order('created_at', { ascending: true }).limit(100);
+  const askListingIds = [...new Set((asks ?? []).map((a) => a.listing_id).filter((x): x is string => !!x))];
+  const askItemIds = [...new Set((asks ?? []).map((a) => a.item_id).filter((x): x is string => !!x))];
+  const [{ data: askListings }, { data: askItems }] = await Promise.all([
+    askListingIds.length ? sb.from('v4_listings').select('id, slug, title, state').in('id', askListingIds) : Promise.resolve({ data: [] as { id: string; slug: string; title: string; state: string }[] }),
+    askItemIds.length ? sb.from('v4_items').select('id, slug, pack_version, revision').in('id', askItemIds) : Promise.resolve({ data: [] as { id: string; slug: string; pack_version: string | null; revision?: number | null }[] })
+  ]);
+  const lmap = new Map((askListings ?? []).map((l) => [l.id, l]));
+  const imap = new Map((askItems ?? []).map((i) => [i.id, i]));
+
   return {
+    owner: isAdmin(locals.viewer),
+    removals: (asks ?? []).map((a) => ({
+      id: a.id, reason: a.reason, created_at: a.created_at,
+      listing: a.listing_id ? lmap.get(a.listing_id) ?? null : null,
+      item: a.item_id ? imap.get(a.item_id) ?? null : null
+    })),
     v4reports: (v4open ?? []).map((r) => ({ id: r.id, reason: r.reason, detail: r.detail, created_at: r.created_at,
       item: r.v4_items ? { slug: r.v4_items.slug, title: r.v4_items.title } : null })),
     reports: (open ?? []).map((r) => ({
@@ -63,7 +83,43 @@ async function openReport(sb: Db, id: string) {
 const settle = (sb: Db, id: string, state: 'actioned' | 'dismissed') =>
   sb.from('reports').update({ state }).eq('id', id);
 
+async function openRemoval(sb: Db, id: string) {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw error(400, 'bad id');
+  const { data } = await sb.from('v4_removal_requests').select('id, listing_id, item_id').eq('id', id).eq('state', 'open').maybeSingle();
+  if (!data) throw error(404, 'Not found');
+  return data;
+}
+
 export const actions: Actions = {
+  // THE OWNER ACTS ON "ASK FOR REMOVAL" (D-110). Removed is a state: no row and no file is deleted,
+  // and the pack ids and versions stay reserved (0046).
+  removeAsked: async ({ request, platform, locals }) => {
+    const { sb, me } = await admin(platform, locals);
+    if (!isAdmin(me)) return fail(403, { message: 'Only the owner removes.' });
+    const form = await request.formData();
+    const ask = await openRemoval(sb, String(form.get('id') ?? ''));
+    const note = String(form.get('note') ?? '').trim().slice(0, 500) || 'asked by its maker';
+    const { data: items } = ask.item_id
+      ? await sb.from('v4_items').select('id, slug, state').eq('id', ask.item_id)
+      : await sb.from('v4_items').select('id, slug, state').eq('listing_id', ask.listing_id ?? '');
+    for (const it of items ?? []) if (it.state !== 'removed') await setV4State(sb, me.id, it, 'remove', note);
+    if (!ask.item_id && ask.listing_id) await sb.from('v4_listings').update({ state: 'removed', updated_at: new Date().toISOString() }).eq('id', ask.listing_id);
+    await sb.from('v4_removal_requests').update({ state: 'done', closed_at: new Date().toISOString(), closed_by: me.id, note }).eq('id', ask.id);
+    await audit.record(sb, me.id, 'v4.removal-done', 'v4_removal:' + ask.id, note);
+    return { done: 'Removed. Nothing was deleted: the files are no longer served and the ids stay reserved.' };
+  },
+
+  declineAsked: async ({ request, platform, locals }) => {
+    const { sb, me } = await admin(platform, locals);
+    if (!isAdmin(me)) return fail(403, { message: 'Only the owner decides removals.' });
+    const form = await request.formData();
+    const ask = await openRemoval(sb, String(form.get('id') ?? ''));
+    const note = String(form.get('note') ?? '').trim().slice(0, 500) || null;
+    await sb.from('v4_removal_requests').update({ state: 'declined', closed_at: new Date().toISOString(), closed_by: me.id, note }).eq('id', ask.id);
+    await audit.record(sb, me.id, 'v4.removal-declined', 'v4_removal:' + ask.id, note ?? undefined);
+    return { done: 'Declined. The listing stays as it is.' };
+  },
+
   dismiss: async ({ request, platform, locals }) => {
     const { sb, me } = await admin(platform, locals);
     const report = await openReport(sb, String((await request.formData()).get('id') ?? ''));

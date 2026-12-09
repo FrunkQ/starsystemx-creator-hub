@@ -77,6 +77,7 @@
         "station_shapes",
         "craft",
         "builds",
+        "designs",
         "nav_ships",
         "recipes",
         "examples"
@@ -320,6 +321,14 @@
       "read_by": "screens",
       "floor": null,
       "about": "Crews."
+    },
+    {
+      "key": "designs",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Ship, station and land structure designs (sse.design/1)."
     },
     {
       "key": "difficulty",

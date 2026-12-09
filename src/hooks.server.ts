@@ -5,7 +5,8 @@ import { db, authClient, isDbTimeout, DB_UNREACHABLE } from '$lib/server/db';
 import { viewerFromToken } from '$lib/server/auth';
 import { creatorForToken } from '$lib/server/devicePairing';
 import { ACCESS_COOKIE, REFRESH_COOKIE, setSession, clearSession } from '$lib/server/session';
-import { PUBLIC_CORS, preflight } from '$lib/server/cors';
+import { PUBLIC_CORS, preflight, isAppApi, isAppOrigin, appCors } from '$lib/server/cors';
+import { loadGates } from '$lib/server/config';
 import { counter, categoryOf, flushIfDue } from '$lib/server/traffic';
 import { isScraper, withinLimit, edgeCacheable, edgeSeconds, forEdge, edgeKey, ZONE_NO_STORE } from '$lib/server/guard';
 
@@ -24,7 +25,7 @@ function isPublicApi(pathname: string): boolean {
     || pathname.startsWith('/api/download/')
     // SSE4 reads the V4 shelves cross-origin (D-98). Upload and report are same-origin only.
     || pathname === '/api/v4'
-    || (pathname.startsWith('/api/v4/') && pathname !== '/api/v4/upload' && pathname !== '/api/v4/report')
+    || (pathname.startsWith('/api/v4/') && pathname !== '/api/v4/upload' && pathname !== '/api/v4/report' && !isAppApi(pathname))
     || pathname.startsWith('/asset/');
 }
 
@@ -38,6 +39,20 @@ export const handle: Handle = async ({ event, resolve }) => {
   if (!env?.SUPABASE_URL) return resolve(event);
 
   const sb = db(env);
+
+  // THE APP'S OWN ROUTES (cors.ts): SSE4 pushing to the store and pairing, from its own addresses only.
+  const appApi = isAppApi(event.url.pathname);
+  const origin = event.request.headers.get('origin');
+  const crossOrigin = !!origin && origin !== event.url.origin;
+  let appOrigin: string | null = null;
+  if (appApi && crossOrigin) {
+    let extra: string[] = [];
+    try { extra = (await loadGates(sb)).app_origins ?? []; } catch { extra = []; }
+    if (isAppOrigin(origin, Array.isArray(extra) ? extra : [])) appOrigin = origin;
+    if (event.request.method === 'OPTIONS') {
+      return new Response(null, { status: appOrigin ? 204 : 403, headers: appOrigin ? appCors(appOrigin) : {} });
+    }
+  }
 
   // THE FLOOD GUARD (D-95, server/guard.ts), before any database or bucket is touched. Only for
   // requests that crossed Cloudflare's edge: the Worker's own clock calls (worker/index.mjs) carry
@@ -81,8 +96,11 @@ export const handle: Handle = async ({ event, resolve }) => {
     }
   }
 
+  // A cross-origin call to an app route is identified by its bearer token alone, never a cookie, so
+  // a page on another site can never act with the visitor's session.
+  const cookieOk = !(appApi && crossOrigin);
   const access = event.request.headers.get('authorization')?.replace(/^Bearer /, '')
-    ?? event.cookies.get(ACCESS_COOKIE)
+    ?? (cookieOk ? event.cookies.get(ACCESS_COOKIE) : undefined)
     ?? null;
 
   if (access) {
@@ -111,7 +129,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
   // THE REFRESH. An access token lasts an hour; exchanging a stale one is the difference between a
   // usable admin tool and one that signs you out halfway through a review pass.
-  const refresh = event.cookies.get(REFRESH_COOKIE);
+  const refresh = cookieOk ? event.cookies.get(REFRESH_COOKIE) : undefined;
   if (!event.locals.viewer && refresh && env.SUPABASE_PUBLISHABLE_KEY) {
     try {
       const { data, error } = await authClient(env).auth.refreshSession({ refresh_token: refresh });
@@ -172,6 +190,8 @@ export const handle: Handle = async ({ event, resolve }) => {
   // `locals.viewer` - upload, review, admin and the private asset route stay same-origin only.
   if (isPublicApi(event.url.pathname)) {
     for (const [k, v] of Object.entries(PUBLIC_CORS)) headers.set(k, v);
+  } else if (appOrigin) {
+    for (const [k, v] of Object.entries(appCors(appOrigin))) headers.set(k, v);
   }
 
   const out = new Response(body, {

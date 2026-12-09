@@ -23,6 +23,8 @@
 import { Gunzip } from 'fflate';
 import { aboutOf } from './packLabel';
 import contentsTable from './pack-contents.json';
+import { applyGoes, packStays } from './goes';
+import { licenceIdOf, readBuiltOn, type BuiltOn, type LicenceId } from './licence';
 
 /** The campaign save tags this site reads. /2 (7 Dec 2026): free packs whole, assets, seats, app stamp. */
 export const CAMPAIGN_SCHEMAS = ['sse.campaign-save/1', 'sse.campaign-save/2'] as const;
@@ -66,6 +68,10 @@ export interface PackSummary {
   requires: { id: string; range: string }[];
   /** Counts for the listing, only the non-zero ones. */
   provides: Record<string, number>;
+  /** Its licence on the shared list, or null when it names none from it (then all rights reserved). */
+  licenceId: LicenceId | null;
+  /** What it was copied from (`about.built_on`), as written. */
+  builtOn: BuiltOn[];
 }
 
 export interface CampaignSummary {
@@ -77,8 +83,17 @@ export interface CampaignSummary {
   events: number;
   /** The packs it was made under, bottom to top; `whole` when the file carries the pack itself. */
   stack: { id: string; version: string; whole: boolean }[];
-  /** The build and generator epoch that wrote it, when the file says (`app`, from /2). */
+  /** The build and generator epoch that wrote it, when the file says (`made_by`, or the older `app`). */
   app: { build: string; epoch: string } | null;
+  /** The save's own campaign id (`campaign.id`, /2): pushing the same id again is the next revision. */
+  campaignId: string | null;
+  /** The campaign's licence as written (top-level `licence`), and its id on the shared list. */
+  licence: string | null;
+  licenceId: LicenceId | null;
+  /** What it was copied from (top-level `built_on`), as written. */
+  builtOn: BuiltOn[];
+  /** Sections the goes list took out (stays or unknown), for the preview. */
+  stripped: string[];
   /** The GM chose to publish their notes with it (`record_public: true`, Alex 8 Dec): the record is kept. */
   gmNotes: boolean;
 }
@@ -171,6 +186,11 @@ function readPack(d: Record<string, unknown>, bytes: Uint8Array): V4Read {
     const outside = outsideNamespace(d);
     if (outside.length) problems.push(`it names entries outside its own namespace (${id.split('.')[0]}.): ${outside.slice(0, 5).join(', ')}${outside.length > 5 ? ` and ${outside.length - 5} more` : ''}`);
   }
+  const stays = packStays(d);
+  if (stays.length) problems.push(`it carries ${stays.join(', ')}, which never leaves the app`);
+  const aboutRaw = isObj(d.about) ? d.about : {};
+  const builtOn = readBuiltOn(aboutRaw.built_on);
+  problems.push(...builtOn.problems);
   if (problems.length) return { ok: false, code: 'bad-pack', message: 'That pack cannot be listed: ' + problems.join('; ') + '.', problems };
 
   const p = isObj(d.provides) ? d.provides : {};
@@ -194,7 +214,8 @@ function readPack(d: Record<string, unknown>, bytes: Uint8Array): V4Read {
       kind: 'pack',
       title: str(about.title ?? d.title, 120) || id,
       summary: str(about.summary ?? d.summary ?? dressing.about, 400) || null,
-      packId: id, version, kinds: allKinds, fictional: d.fictional === true, licence, kernelRange, requires, provides
+      packId: id, version, kinds: allKinds, fictional: d.fictional === true, licence, kernelRange, requires, provides,
+      licenceId: licenceIdOf(licence), builtOn: builtOn.list
     }
   };
 }
@@ -286,28 +307,28 @@ function readCampaign(d: Record<string, unknown>): V4Read {
     } else if (m.format === PACK_FORMAT) stack.push({ id, version, whole: true });
     else problems.push(`the pack ${id} in its stack is neither carried nor named`);
   }
+  const builtOn = readBuiltOn(d.built_on);
+  problems.push(...builtOn.problems);
+  const campaignId = isObj(d.campaign) ? str(d.campaign.id, 80) : '';
+  if (isObj(d.campaign) && !/^[A-Za-z0-9_-]{4,80}$/.test(campaignId)) problems.push('its campaign id is not readable');
   if (problems.length) return { ok: false, code: 'bad-campaign', message: 'That campaign save cannot be listed: ' + problems.join('; ') + '.', problems };
 
-  // WHAT NEVER LEAVES THE GM: the undo history, the seat plan (it holds seat keys), and a logo with
-  // no credit. The campaign record (GM notes, kept values, actors) goes too, unless the GM chose to
-  // publish it: `record_public: true` (GM notes by choice, Alex 8 Dec 2026; an example or a sold
-  // adventure carries its notes for the next GM, and SSE4 still never shows them to players). Only
-  // the literal `true` counts. The universe's state hash depends on none of these.
+  // WHAT NEVER LEAVES THE GM is the goes list's (goes.ts, push-goes.json): the undo history, the seat
+  // plan (it holds seat keys), things made in other campaigns, and anything the list does not name.
+  // The campaign record (GM notes, kept values, actors) goes too, unless the GM chose to publish it:
+  // `record_public: true` (GM notes by choice, Alex 8 Dec 2026). Only the literal `true` counts. A
+  // logo with no credit is taken out of the pictures. The state hash depends on none of these.
   const gmNotes = d.record_public === true;
-  const exp = ex as Record<string, unknown>;
-  const publicExport: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(exp)) if (gmNotes || (k !== 'record' && k !== 'record_head')) publicExport[k] = v;
-  const ws = d.workspace as Record<string, unknown>;
-  const workspace: Record<string, unknown> = { ...ws, undo: [], redo: [] };
-  const { seats: _seats, ...rest } = d;
-  const cleaned: Record<string, unknown> = { ...rest, export: publicExport, workspace };
-  if (isObj(d.assets)) {
-    const items = (d.assets.items as unknown[]).filter((a) => !(isObj(a) && a.kind === 'logo' && !a.credit));
-    cleaned.assets = { ...d.assets, items };
+  const { doc: cleaned, stripped } = applyGoes(d, { gmNotes });
+  if (isObj(cleaned.assets) && Array.isArray(cleaned.assets.items)) {
+    const items = (cleaned.assets.items as unknown[]).filter((a) => !(isObj(a) && a.kind === 'logo' && !a.credit));
+    cleaned.assets = { ...cleaned.assets, items };
   }
 
-  const app = isObj(d.app) && (typeof d.app.build === 'string' || typeof d.app.epoch === 'string' || typeof d.app.epoch === 'number')
-    ? { build: str(d.app.build, 80), epoch: str(String(d.app.epoch ?? ''), 40) } : null;
+  const stamp = isObj(d.made_by) ? d.made_by : isObj(d.app) ? d.app : null;
+  const app = stamp && (typeof stamp.build === 'string' || typeof stamp.epoch === 'string' || typeof stamp.epoch === 'number')
+    ? { build: str(stamp.build, 80), epoch: str(String(stamp.epoch ?? ''), 40) } : null;
+  const licence = str(d.licence, 120) || null;
 
   return {
     ok: true,
@@ -316,7 +337,8 @@ function readCampaign(d: Record<string, unknown>): V4Read {
       kind: 'campaign',
       title: str(d.title, 120) || 'Untitled campaign',
       summary: null,
-      root, stateHash: d.state_hash as string, events, stack, app, gmNotes
+      root, stateHash: d.state_hash as string, events, stack, app, gmNotes,
+      campaignId: campaignId || null, licence, licenceId: licenceIdOf(licence), builtOn: builtOn.list, stripped
     }
   };
 }

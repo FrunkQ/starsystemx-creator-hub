@@ -19,6 +19,8 @@ export interface Gates {
   block_cc_by_breach: boolean;
   recommend_resave_below_version: string;
   device_pairing_enabled: boolean;
+  /** Extra addresses SSE4 may push from, beyond the built-in production and beta ones (0048, cors.ts). */
+  app_origins: string[];
   device_code_ttl_seconds: number;
   device_poll_interval_seconds: number;
   debug_uploads_enabled: boolean;
@@ -143,6 +145,7 @@ export const GATE_FALLBACKS: Gates = {
   block_cc_by_breach: true,
   recommend_resave_below_version: '',
   device_pairing_enabled: true,
+  app_origins: [],
   device_code_ttl_seconds: 600,
   device_poll_interval_seconds: 5,
   debug_uploads_enabled: true,

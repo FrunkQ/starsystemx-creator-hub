@@ -23,7 +23,7 @@ export type V4Card = Pick<V4ItemRow, 'id' | 'slug' | 'kind' | 'creator_id' | 'ti
 /** A pack's address: its id and version, as one URL-safe word ("acme.ports-1.2.0"). */
 export const packSlug = (id: string, version: string) => `${id}-${version}`.replace(/[^a-z0-9._-]/gi, '-').toLowerCase();
 
-async function campaignSlug(sb: Db, title: string): Promise<string> {
+export async function campaignSlug(sb: Db, title: string): Promise<string> {
   const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'campaign';
   for (let i = 0; i < 20; i++) {
     const slug = i === 0 ? base : base + '-' + (i + 1);
@@ -102,7 +102,7 @@ export async function publishV4(
 }
 
 
-const ID_TAKEN = (id: string) => `The pack id "${id}" belongs to another explorer, or to an account that has been deleted. A pack id is reserved for ever once it is published, so campaigns that name it always get the same pack. Give your pack its own id.`;
+export const ID_TAKEN = (id: string) => `The pack id "${id}" belongs to another explorer, or to an account that has been deleted. A pack id is reserved for ever once it is published, so campaigns that name it always get the same pack. Give your pack its own id.`;
 
 /** A reported fingerprint, if it is this pack's own (`id@version#` and 64 hex digits, lower-cased); else null. */
 export function cleanFingerprint(raw: string, packId: string, version: string): string | null {
@@ -111,7 +111,7 @@ export function cleanFingerprint(raw: string, packId: string, version: string): 
 }
 
 /** PostgREST's answers for a table the database does not have yet (before migration 0046 runs). */
-const NO_TABLE = new Set(['PGRST205', '42P01']);
+export const NO_TABLE = new Set(['PGRST205', '42P01']);
 
 /**
  * WHO MAY PUBLISH THIS PACK VERSION (D-106, launch review 3.8). A pack id belongs to whoever first
@@ -181,7 +181,9 @@ export interface V4Files { get(key: string): Promise<{ text(): Promise<string> }
  *     different packs must not share one name.
  *   - A whole pack nobody has published stays whole.
  */
-export async function linkCampaignPacks(sb: Db, files: V4Files, bytes: Uint8Array, item: CampaignSummary, siteUrl: string):
+export async function linkCampaignPacks(sb: Db, files: V4Files, bytes: Uint8Array, item: CampaignSummary, siteUrl: string,
+  /** Packs in the same push, not yet released, by slug: their JSON text as JSON.stringify writes it. */
+  staged: Map<string, string> = new Map()):
   Promise<{ ok: true; bytes: Uint8Array } | Extract<PublishResult, { ok: false }>> {
   if (!item.stack.length) return { ok: true, bytes };
   const doc = JSON.parse(new TextDecoder().decode(bytes)) as { stack: { added: Record<string, unknown>[]; campaign?: unknown } };
@@ -194,6 +196,16 @@ export async function linkCampaignPacks(sb: Db, files: V4Files, bytes: Uint8Arra
   const out: Record<string, unknown>[] = [];
   for (const e of doc.stack.added) {
     const id = String(e.id), version = String(e.version);
+    const pending = staged.get(packSlug(id, version));
+    if (pending !== undefined) {
+      // A pack released in the same push: it will be served at its address, so it is linked the same way.
+      const link = `${siteUrl}/api/v4/${packSlug(id, version)}`;
+      if (e.format === KEPT_PACK_FORMAT) { const { from: _d, ...rest } = e; out.push({ ...rest, from: link }); continue; }
+      const carried = JSON.stringify(e);
+      if (carried !== pending) { clashing.push(`${id} ${version}`); continue; }
+      out.push({ format: KEPT_PACK_FORMAT, id, version, sha256: await sha256Hex(new TextEncoder().encode(carried)), from: link });
+      continue;
+    }
     const row = await served(id, version);
     const link = row ? `${siteUrl}/api/v4/${row.slug}` : null;
     if (e.format === KEPT_PACK_FORMAT) {
@@ -221,16 +233,16 @@ export async function linkCampaignPacks(sb: Db, files: V4Files, bytes: Uint8Arra
   return { ok: true, bytes: new TextEncoder().encode(JSON.stringify(doc)) };
 }
 
-type Base = Omit<V4ItemRow, 'slug' | 'kind' | 'pack_id' | 'pack_version' | 'pack_kinds' | 'fictional' | 'licence' | 'kernel_range' |
+export type Base = Omit<V4ItemRow, 'slug' | 'kind' | 'pack_id' | 'pack_version' | 'pack_kinds' | 'fictional' | 'licence' | 'kernel_range' |
   'requires' | 'provides' | 'universe_root' | 'state_hash' | 'event_count' | 'stack' | 'hold_note' | 'download_count'>;
 
-function packRow(p: PackSummary, base: Base, slug: string): V4ItemRow {
+export function packRow(p: PackSummary, base: Base, slug: string): V4ItemRow {
   return { ...base, slug, kind: 'pack', pack_id: p.packId, pack_version: p.version, pack_kinds: p.kinds, fictional: p.fictional,
     licence: p.licence, kernel_range: p.kernelRange, requires: p.requires, provides: p.provides, universe_root: null,
     state_hash: null, event_count: null, stack: [], hold_note: null, download_count: 0 };
 }
 
-function campaignRow(c: CampaignSummary, base: Base, slug: string): V4ItemRow {
+export function campaignRow(c: CampaignSummary, base: Base, slug: string): V4ItemRow {
   return { ...base, slug, kind: 'campaign', pack_id: null, pack_version: null, pack_kinds: [], fictional: false, licence: null,
     kernel_range: null, requires: [], provides: c.gmNotes ? { gm_notes: 1 } : {}, universe_root: c.root, state_hash: c.stateHash, event_count: c.events,
     stack: c.stack.map(({ id, version }) => ({ id, version })), hold_note: null, download_count: 0 };

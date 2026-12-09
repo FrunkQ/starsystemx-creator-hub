@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.77.0 - 2026-12-09
+
+**One page per pack and per campaign, and publishing straight from SSE4.** Every pack now has one
+page holding all its versions, and every campaign one page holding all its revisions: publish the
+same campaign again and it becomes revision 2 on the same page. The shelves show one card per page.
+SSE4 will be able to publish to Explorers directly: it sends the files privately, Explorers checks
+them all together and shows how the page will look, and a second press makes them all public at
+once, or none of them. A page can show a cover and pictures, lists the ships and parts a pack holds,
+says its licence in plain words, and credits what it was built on. Makers can take a whole page off
+the shelf or ask the owner to remove it. Campaigns are cleaned by one shared list of what may leave
+the GM's machine. All of this needs database change 0048; until it runs, publishing works as before.
+
 ## 0.76.0 - 2026-12-09
 
 **Packs in SSE4's new format.** The hub now takes packs in the format SSE4 settled for launch

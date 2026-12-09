@@ -29,6 +29,7 @@ export const KEEP = 8;
 export const TABLES = [
   // SSE4 items first: they are the newest, and a published pack exists nowhere else.
   'v4_items', 'v4_reports', 'v4_pack_ids', 'v4_pack_versions',
+  'v4_listings', 'v4_listing_pictures', 'v4_contents', 'v4_removal_requests',
   'creators', 'creator_identities', 'systems', 'bodies', 'constructs', 'system_assets', 'assets',
   'system_screenshots', 'asset_claims', 'attestations', 'hearts', 'comments', 'reports', 'config',
   'creator_badges', 'entitlements', 'app_tokens', 'upload_events', 'download_events', 'traffic_daily',
@@ -39,7 +40,8 @@ export const TABLES = [
 
 /** Tables deliberately left out, each with why. */
 export const SKIPPED: Record<string, string> = {
-  device_codes: 'pairing codes that live for minutes; nothing to restore'
+  device_codes: 'pairing codes that live for minutes; nothing to restore',
+  v4_pushes: 'staged pushes from the app: unreleased ones lapse in seven days, released ones are already v4_items rows'
 };
 
 export const REDACT: Record<string, string[]> = {
