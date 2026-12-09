@@ -8,16 +8,62 @@
   let asking = $state(false);
   const ships = $derived(v.contents.filter((c) => c.key === 'designs'));
   const others = $derived(v.contents.filter((c) => c.key !== 'designs'));
-  const picFor = (id: string) => data.pictures.find((p) => p.thing_id === id);
+  const picFor = (id: string) => data.pictures.find((p) => p.thing_id === id && (p.state === 'shown' || data.mine));
+  // THE SLIDESHOW (D-111): the cover first, then the listing's other pictures; ship shots sit with their ships.
+  const slides = $derived(data.pictures.filter((p) => !p.thing_id && (p.state === 'shown' || data.mine)));
+  let slide = $state(0);
+  let paused = $state(false);
+  $effect(() => {
+    if (slides.length < 2 || paused) return;
+    const t = setInterval(() => (slide = (slide + 1) % slides.length), 6000);
+    return () => clearInterval(t);
+  });
+  const go = (d: number) => { paused = true; slide = (slide + d + slides.length) % slides.length; };
+  // The maker's pictures panel.
+  let picMsg = $state<string | null>(null);
+  let busy = $state(false);
+  async function sendPictures(body: Record<string, unknown>) {
+    busy = true; picMsg = null;
+    const res = await fetch(`/api/v4/listing/${l.slug}/pictures`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const out = (await res.json().catch(() => null)) as { ok?: boolean; message?: string; pictures?: { state: string }[] } | null;
+    busy = false;
+    if (!res.ok || !out?.ok) { picMsg = out?.message ?? 'That did not work.'; return; }
+    const waiting = (out.pictures ?? []).filter((p) => p.state === 'waiting').length;
+    picMsg = waiting ? `Saved. ${waiting === 1 ? 'One picture shows' : `${waiting} pictures show`} once a moderator has looked. Reload to see the changes.` : 'Saved. Reload to see the changes.';
+  }
+  async function addFiles(e: Event) {
+    const files = [...((e.target as HTMLInputElement).files ?? [])];
+    const add = await Promise.all(files.map((f) => new Promise<{ base64: string; mime: string }>((ok, bad) => {
+      const rd = new FileReader();
+      rd.onload = () => ok({ base64: String(rd.result).replace(/^data:[^,]*,/, ''), mime: f.type });
+      rd.onerror = bad;
+      rd.readAsDataURL(f);
+    })));
+    if (add.length) await sendPictures({ add });
+  }
   const fig = (f: Record<string, number> | null) => (f ? Object.entries(f).map(([k, n]) => `${k.replace(/_/g, ' ')} ${n}`).join(' · ') : '');
 </script>
 
-<svelte:head><title>{l.title} - {data.site.name}</title></svelte:head>
+<svelte:head><title>{l.title} - {data.site.name}</title>{#if data.cover}<meta property="og:image" content={data.cover} />{/if}<meta property="og:title" content={l.title} /></svelte:head>
 
 <p class="crumb"><a href="/shelves">Shelves</a> › {l.kind === 'pack' ? 'Pack' : 'Campaign'}</p>
 <h1>{l.title}</h1>
 {#if l.summary}<p class="lede">{l.summary}</p>{/if}
-{#if data.cover}<img class="cover" src={data.cover} alt="" />{/if}
+{#if slides.length}
+  <div class="show" role="region" aria-label="Pictures">
+    {#each slides as p, i (p.id)}
+      <figure class="slide" class:on={i === slide % slides.length}>
+        <img src={p.url} alt={p.caption ?? ''} loading={i === 0 ? 'eager' : 'lazy'} />
+        {#if p.caption || p.state === 'waiting'}<figcaption>{p.caption ?? ''}{#if p.state === 'waiting'} <em>(waiting for a moderator; only you see it)</em>{/if}</figcaption>{/if}
+      </figure>
+    {/each}
+    {#if slides.length > 1}
+      <button class="nav prev" aria-label="Previous picture" onclick={() => go(-1)}>‹</button>
+      <button class="nav next" aria-label="Next picture" onclick={() => go(1)}>›</button>
+      <p class="dots">{#each slides as p, i (p.id)}<button aria-label="Picture {i + 1}" class:on={i === slide % slides.length} onclick={() => { paused = true; slide = i; }}></button>{/each}</p>
+    {/if}
+  </div>
+{/if}
 
 {#if l.state === 'withdrawn'}
   <div class="panel notice"><p><strong>Off the shelf:</strong> its maker took it off the shelves. Every version is still served at its address.</p></div>
@@ -66,11 +112,6 @@
   {#if others.length > 200}<p class="dim small">and {others.length - 200} more.</p>{/if}
 {/if}
 
-{#if data.pictures.filter((p) => !p.thing_id && p.sha256 !== l.cover_sha256).length}
-  <h2>Pictures</h2>
-  <div class="grid">{#each data.pictures.filter((p) => !p.thing_id && p.sha256 !== l.cover_sha256) as p (p.id)}<figure><img src={p.url} alt={p.caption ?? ''} />{#if p.caption}<figcaption class="dim small">{p.caption}</figcaption>{/if}</figure>{/each}</div>
-{/if}
-
 <h2>{l.kind === 'pack' ? 'Versions' : 'Revisions'}</h2>
 <ul class="versions">
   {#each v.items as i (i.id)}
@@ -101,6 +142,23 @@
         <button type="submit">Send to the owner</button>
       </form>
     {/if}
+    <h4>Pictures</h4>
+    <p class="dim small">Up to 13 of your own, besides the card Explorers draws. Pick one as the cover, or keep the card. Changing pictures never changes a published version.</p>
+    <div class="thumbs">
+      {#each data.pictures as p (p.id)}
+        <div class="thumb">
+          <img src={p.url} alt="" />
+          <span class="dim small">{p.source === 'card' ? 'Explorers card' : p.source === 'app' ? 'Drawn by SSE4' : 'Yours'}{p.thing_id ? ` · ${p.thing_id}` : ''}{p.state === 'waiting' ? ' · waiting' : ''}{p.sha256 === data.chosenCover ? ' · cover' : ''}</span>
+          <span class="acts">
+            {#if !p.thing_id && p.sha256 !== data.chosenCover}<button disabled={busy} onclick={() => sendPictures({ cover: p.source === 'card' ? 'card' : p.sha256 })}>Make cover</button>{/if}
+            {#if p.source !== 'card'}<button disabled={busy} onclick={() => sendPictures({ remove: [p.sha256] })}>Remove</button>{/if}
+          </span>
+        </div>
+      {/each}
+    </div>
+    <label>Add pictures (JPEG, PNG or WebP, up to 512 KB and 1200 wide each)
+      <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onchange={addFiles} /></label>
+    {#if picMsg}<p class="dim">{picMsg}</p>{/if}
     <p class="dim small">Title, summary and fan setting are edited on each version's page for now; a new file is a new version.</p>
   </div>
 {/if}
@@ -109,7 +167,21 @@
   h1 { margin: 0 0 6px; }
   .crumb { margin: 0 0 4px; color: var(--ink-faint); font-size: 0.9rem; }
   .lede { color: var(--ink-dim); margin: 0 0 16px; max-width: 64ch; }
-  .cover { max-width: 100%; max-height: 420px; border-radius: 6px; display: block; margin: 0 0 14px; }
+  .show { position: relative; margin: 0 0 14px; aspect-ratio: 1200 / 630; max-width: 900px; background: #000; border-radius: 6px; overflow: hidden; }
+  .slide { position: absolute; inset: 0; margin: 0; opacity: 0; transition: opacity 0.6s; }
+  .slide.on { opacity: 1; }
+  .slide img { width: 100%; height: 100%; object-fit: contain; }
+  .slide figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 10px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 0.9rem; }
+  .nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0, 0, 0, 0.45); color: #fff; border: none; font-size: 2rem; padding: 0 12px; cursor: pointer; }
+  .prev { left: 6px; } .next { right: 6px; }
+  .dots { position: absolute; bottom: 8px; right: 10px; margin: 0; display: flex; gap: 6px; }
+  .dots button { width: 9px; height: 9px; border-radius: 50%; border: none; padding: 0; background: rgba(255, 255, 255, 0.45); cursor: pointer; }
+  .dots button.on { background: #fff; }
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin: 8px 0; }
+  .thumb { display: flex; flex-direction: column; gap: 4px; }
+  .thumb img { width: 100%; border-radius: 4px; }
+  .thumb .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .own h4 { margin: 14px 0 4px; }
   .download.plain { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; align-items: center; }
   .facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }

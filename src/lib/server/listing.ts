@@ -10,14 +10,18 @@
 import type { Db, V4ItemRow, V4ListingRow, V4ListingPictureRow, V4ContentRow } from './database.types';
 import { isServed, NO_TABLE, packSlug } from './v4';
 import { LICENCE_WORDS, licenceIdOf, type LicenceId } from '$lib/v4/licence';
+import * as ledger from './ledger';
 
 export interface ListingView {
   listing: V4ListingRow;
   /** Versions (packs, newest first) or revisions (campaigns, newest first) this visitor may see. */
   items: V4ItemRow[];
   newest: V4ItemRow | null;
-  pictures: V4ListingPictureRow[];
+  /** Pictures this visitor may see, cover first: approved ones, plus the maker's own still waiting (marked). */
+  pictures: (V4ListingPictureRow & { source: string; state: 'shown' | 'waiting' })[];
   contents: V4ContentRow[];
+  /** The cover a visitor sees: the chosen one once approved, else the store's card. */
+  cover: string | null;
   licence: { id: LicenceId | null; label: string; may: string; url: string | null };
   /** Built on: links to the listings it names that are on this store. */
   builtOn: { pack: string; version: string; maker: string | null; title: string | null; url: string | null }[];
@@ -60,15 +64,20 @@ export async function loadListing(sb: Db, slug: string, viewer: { id: string } |
   const items = (itemRows ?? []) as V4ItemRow[];
   const newest = items.find((i) => i.id === listing!.newest_item_id && isServed(i.state)) ?? items.find((i) => isServed(i.state)) ?? items[0] ?? null;
 
-  let pictures: V4ListingPictureRow[] = [];
+  let pictures: ListingView['pictures'] = [];
   let contents: V4ContentRow[] = [];
   let builtOnThis: ListingView['builtOnThis'] = [];
   if (!provisional) {
     const [{ data: pics }, { data: cont }] = await Promise.all([
-      sb.from('v4_listing_pictures').select('*').eq('listing_id', listing.id).order('position').limit(13),
+      sb.from('v4_listing_pictures').select('*').eq('listing_id', listing.id).order('position').limit(20),
       newest ? sb.from('v4_contents').select('*').eq('item_id', newest.id).order('key').limit(2000) : Promise.resolve({ data: [] })
     ]);
-    pictures = (pics ?? []) as V4ListingPictureRow[];
+    const all = (pics ?? []) as (V4ListingPictureRow & { source?: string })[];
+    const approved = await ledger.approvedOnly(sb, all.map((p) => p.sha256)).catch(() => new Set<string>());
+    pictures = all
+      .map((p) => ({ ...p, source: p.source ?? 'upload', state: (approved.has(p.sha256) ? 'shown' : 'waiting') as 'shown' | 'waiting' }))
+      .filter((p) => p.state === 'shown' || mine || staff)
+      .sort((a, b) => (a.sha256 === listing!.cover_sha256 ? -1 : b.sha256 === listing!.cover_sha256 ? 1 : a.position - b.position));
     contents = (cont ?? []) as V4ContentRow[];
     if (listing.kind === 'pack') {
       const { data: users } = await sb.from('v4_listings').select('slug, title, state').contains('built_on', [{ pack: listing.key }]).limit(50);
@@ -94,7 +103,9 @@ export async function loadListing(sb: Db, slug: string, viewer: { id: string } |
     url: words?.url ?? null
   };
   const { data: maker } = await sb.from('creators').select('handle, display_name').eq('id', listing.creator_id).maybeSingle();
-  return { listing, items, newest, pictures, contents, licence, builtOn, builtOnThis, maker: maker ?? null, provisional };
+  const shown = pictures.filter((p) => p.state === 'shown');
+  const cover = shown.find((p) => p.sha256 === listing!.cover_sha256)?.sha256 ?? shown.find((p) => p.source === 'card')?.sha256 ?? null;
+  return { listing, items, newest, pictures, contents, cover, licence, builtOn, builtOnThis, maker: maker ?? null, provisional };
 }
 
 /** The listing an item belongs to, as its slug, or null. Packs fall back to their pack id before 0048. */
@@ -106,7 +117,8 @@ export async function listingSlugOf(sb: Db, item: Pick<V4ItemRow, 'kind' | 'pack
   return item.kind === 'pack' ? item.pack_id : null;
 }
 
-export const pictureUrl = (siteUrl: string, sha256: string) => `${siteUrl}/api/v4/picture/${sha256}`;
+/** Listing pictures are served by the one asset door, only once the review ledger approves them (D-111). */
+export const pictureUrl = (siteUrl: string, sha256: string) => `${siteUrl}/asset/${sha256}`;
 
 /** "Ask for removal": the maker files a request; removing stays the owner's alone (design section 11). */
 export async function askForRemoval(sb: Db, viewerId: string, slug: string, reason: string, itemSlug: string | null):

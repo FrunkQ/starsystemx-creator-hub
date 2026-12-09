@@ -70,7 +70,7 @@ export const POST: RequestHandler = async ({ request, platform, locals, url }) =
   }
   if (body.release !== true) return json(staged);
 
-  const released = await releasePush(sb, viewer!, staged.push.id, siteUrl);
+  const released = await releasePush(env, sb, viewer!, staged.push.id, siteUrl);
   if (!released.ok) {
     const { status, ...rest } = released;
     return json({ ...rest, push: staged.push, items: staged.items, problems: [rest.message] }, { status });

@@ -56,7 +56,7 @@ export const APP_ORIGINS = ['https://v4.starsystemx.com', 'https://beta.starsyst
 export function isAppApi(pathname: string): boolean {
   return pathname === '/api/v4/push'
     || pathname.startsWith('/api/v4/push/')
-    || /^\/api\/v4\/listing\/[^/]+\/(removal|shelf)$/.test(pathname)
+    || /^\/api\/v4\/listing\/[^/]+\/(removal|shelf|pictures)$/.test(pathname)
     || pathname === '/api/device/start'
     || pathname === '/api/device/poll';
 }
