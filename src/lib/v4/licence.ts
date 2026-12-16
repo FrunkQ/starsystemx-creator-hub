@@ -37,6 +37,17 @@ export const LICENCE_WORDS: Record<LicenceId, { label: string; may: string; url:
  */
 export function licenceIdOf(raw: unknown): LicenceId | null {
   if (typeof raw !== 'string') return null;
+  // An SPDX expression of several ("CC-BY-4.0 AND Apache-2.0", the official spaceflight packs: data under CC BY,
+  // code under Apache): AND is held to the strictest of its parts, OR to the freest; any part not on the list
+  // makes the whole unknown (shown as written, all rights reserved).
+  const and = raw.split(/\s+AND\s+/);
+  const or = raw.split(/\s+OR\s+/);
+  if (and.length > 1 || or.length > 1) {
+    const ids = (and.length > 1 ? and : or).map((p) => licenceIdOf(p.replace(/^\(|\)$/g, '')));
+    if (ids.some((x) => x === null)) return null;
+    const rank = (x: LicenceId) => STRICTNESS.indexOf(x);
+    return (ids as LicenceId[]).reduce((a, b) => ((and.length > 1 ? rank(b) > rank(a) : rank(b) < rank(a)) ? b : a));
+  }
   const k = raw.trim().toLowerCase().replace(/[\s_]+/g, '-').replace(/^creative-commons-/, 'cc-');
   if (!k) return null;
   const table: Record<string, LicenceId> = {
@@ -44,10 +55,15 @@ export function licenceIdOf(raw: unknown): LicenceId | null {
     'cc-by-sa-4.0': 'CC-BY-SA-4.0', 'cc-by-sa-4': 'CC-BY-SA-4.0', 'cc-by-sa': 'CC-BY-SA-4.0',
     'cc-by-nc-4.0': 'CC-BY-NC-4.0', 'cc-by-nc-4': 'CC-BY-NC-4.0', 'cc-by-nc': 'CC-BY-NC-4.0',
     'cc0-1.0': 'CC0-1.0', 'cc0': 'CC0-1.0', 'cc-zero': 'CC0-1.0', 'public-domain': 'CC0-1.0',
-    'all-rights-reserved': 'all-rights-reserved'
+    'all-rights-reserved': 'all-rights-reserved',
+    // Permissive software licences ask for credit and allow copying and change: the same rules as CC BY.
+    'apache-2.0': 'CC-BY-4.0', 'mit': 'CC-BY-4.0', 'bsd-2-clause': 'CC-BY-4.0', 'bsd-3-clause': 'CC-BY-4.0', 'isc': 'CC-BY-4.0'
   };
   return table[k] ?? null;
 }
+
+/** Freest first: the order an SPDX AND or OR of licences is judged by. */
+const STRICTNESS: LicenceId[] = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'CC-BY-NC-4.0', 'all-rights-reserved'];
 
 /** What every program treats a licence as: its id, or all rights reserved when it names none from the list. */
 export const effectiveLicence = (raw: unknown): LicenceId => licenceIdOf(raw) ?? 'all-rights-reserved';

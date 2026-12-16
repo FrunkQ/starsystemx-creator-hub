@@ -36,9 +36,17 @@ describe('licence ids (design 6.1)', () => {
     expect(licenceIdOf('CC-BY-4.0')).toBe('CC-BY-4.0');
     expect(licenceIdOf('CC BY-SA 4.0')).toBe('CC-BY-SA-4.0');
     expect(licenceIdOf('cc0')).toBe('CC0-1.0');
-    expect(licenceIdOf('Apache-2.0')).toBeNull();
-    expect(effectiveLicence('Apache-2.0')).toBe('all-rights-reserved');
+    expect(licenceIdOf('GPL-3.0')).toBeNull();
+    expect(effectiveLicence('GPL-3.0')).toBe('all-rights-reserved');
     expect(effectiveLicence('cc-by-nc-4.0')).toBe('CC-BY-NC-4.0');
+  });
+  it('holds permissive software licences to CC BY rules, and an SPDX AND to its strictest part', () => {
+    expect(licenceIdOf('Apache-2.0')).toBe('CC-BY-4.0');
+    // The official spaceflight packs: data under CC BY, the code that made them under Apache.
+    expect(licenceIdOf('CC-BY-4.0 AND Apache-2.0')).toBe('CC-BY-4.0');
+    expect(licenceIdOf('CC0-1.0 AND CC-BY-SA-4.0')).toBe('CC-BY-SA-4.0');
+    expect(licenceIdOf('CC-BY-NC-4.0 OR CC-BY-4.0')).toBe('CC-BY-4.0');
+    expect(licenceIdOf('CC-BY-4.0 AND GPL-3.0')).toBeNull();
   });
 });
 
