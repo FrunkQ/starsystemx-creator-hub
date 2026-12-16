@@ -98,7 +98,8 @@ export async function loadListing(sb: Db, slug: string, viewer: { id: string } |
   const words = licenceId ? LICENCE_WORDS[licenceId] : null;
   const licence = {
     id: licenceId,
-    label: words?.label ?? (newest?.licence || 'All rights reserved'),
+    // An SPDX expression of several ("CC-BY-4.0 AND Apache-2.0") is shown as written; its rules are the strictest part's.
+    label: newest?.licence && /\s(AND|OR)\s/.test(newest.licence) ? newest.licence : (words?.label ?? (newest?.licence || 'All rights reserved')),
     may: words?.may ?? LICENCE_WORDS['all-rights-reserved'].may,
     url: words?.url ?? null
   };

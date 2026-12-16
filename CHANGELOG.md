@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.80.2 - 2026-12-16
+
+**A pack under more than one licence reads right.** A pack whose licence says "CC-BY-4.0 AND Apache-2.0" (the
+official spaceflight packs: data under CC BY, the code that made them under Apache) was shown as "others may not copy
+or change it". Its page now shows the licence as written and says others may use, copy and change it, with credit;
+Apache, MIT, BSD and ISC are read as allowing that too.
+
 ## 0.80.1 - 2026-12-09
 
 **SSE4 can choose the card's screen when it publishes.** A push may say which screen (green, amber,
