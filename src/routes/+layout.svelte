@@ -156,6 +156,9 @@
     <a href="/terms#fan-work">Fan work</a>
     <a href="/acceptable-use">Acceptable use</a>
     <a href="/takedown">Report a copyright problem</a>
+    <!-- Bugs and ideas about the site itself go to its GitHub issue forms, read by Tars (feedback loop FB1, SSE4
+         handover/design/SSE4-feedback-loop-design.md). A problem with one map stays on that map's own Report button. -->
+    <a href="https://github.com/FrunkQ/starsystemx-creator-hub/issues/new/choose" target="_blank" rel="noopener">Report a site problem</a>
     <!-- Which build this is, from package.json (svelte.config.js). Ops, not decoration. -->
     <span title="hub version">v{version}</span>
   </div>

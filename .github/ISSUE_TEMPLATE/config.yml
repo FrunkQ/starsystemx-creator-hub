@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A problem with one shared map
+    url: https://explorers.starsystemx.com/
+    about: Open the map's page and use its Report button, so the maker and the moderators see it.
+  - name: Ask a question
+    url: https://github.com/FrunkQ/star-system-explorer/discussions/categories/q-a
+    about: Questions for every StarSystemX site are answered in one place.
