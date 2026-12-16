@@ -1,0 +1,30 @@
+name: Something on the site is broken
+description: A page, a button, sign-in, sharing or downloading on the Explorers site that does not work.
+labels: ["new", "area: explorers"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Tars, the StarSystemX support AI, reads every report within a few hours and replies here.
+        A problem with one shared map (wrong, broken, someone else's work)? Use the Report button on that map's page instead.
+        This page is public: never post a password, an email address or a sign-in link.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Which page, what you did and what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Browser and device
+      description: The site's version is at the foot of every page (for example v0.80.2).
+    validations:
+      required: false

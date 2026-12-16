@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.80.2 - 2026-12-16
+
+**Report a site problem.** A link at the foot of every page opens the site's GitHub forms for a bug or an idea;
+Tars, the StarSystemX support AI, reads each one within a few hours and replies there. A problem with one map
+still goes through that map's own Report button.
+
 ## 0.80.1 - 2026-12-09
 
 **SSE4 can choose the card's screen when it publishes.** A push may say which screen (green, amber,
