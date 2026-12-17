@@ -24,12 +24,18 @@ export const load: PageServerLoad = async ({ platform, params, locals, url }) =>
     view = (await loadListing(sb, params.slug, locals.viewer, staff)) ?? view;
   }
   const mine = locals.viewer?.id === view.listing.creator_id;
+  // Versions an agent pushed for the maker say so, by the agent's name ("pushed by Tars", D-115).
+  const agentIds = [...new Set(view.items.map((i) => i.pushed_by).filter((x): x is string => !!x))];
+  const { data: agents } = agentIds.length
+    ? await sb.from('creators').select('id, handle, display_name').in('id', agentIds)
+    : { data: [] as { id: string; handle: string; display_name: string | null }[] };
+  const pushedBy: Record<string, string> = Object.fromEntries((agents ?? []).map((a) => [a.id, a.display_name || a.handle]));
   // Ships first, then parts, then everything else by key.
   const rank = (k: string) => (k === 'designs' ? 0 : k === 'palette' ? 1 : 2);
   const contents = [...view.contents].sort((a, b) => rank(a.key) - rank(b.key) || a.key.localeCompare(b.key) || (a.name ?? a.thing_id).localeCompare(b.name ?? b.thing_id));
   return {
     view: { ...view, contents },
-    mine, staff, signedIn: !!locals.viewer,
+    mine, staff, signedIn: !!locals.viewer, pushedBy,
     cover: view.cover ? pictureUrl(site.url, view.cover) : null,
     coverSha: view.cover,
     chosenCover: view.listing.cover_sha256,

@@ -43,7 +43,7 @@ const pack = (version = '0.9.0') => ({
   about: { title: 'History of spaceflight', summary: 'Craft and missions' }, provides: { other: { designs: { 'sse.soyuz': { name: 'Soyuz' } } } }
 });
 const alex = { id: 'alex', handle: 'frunkq', role: 'admin' as const, state: 'active' as const };
-const asAgent = { ...alex, agent: { id: 'bot', handle: 'claude-agent' } };
+const asAgent = { ...alex, agent: { id: 'bot', handle: 'tars' } };
 const input = (bytes: Uint8Array) => ({ files: [{ name: 'sol.json', bytes, fingerprint: null }], listing: {}, pictures: [], maxBytes: 50e6, attestationVersion: 1, siteUrl: 'https://explorers.test' });
 
 describe('what an agent key may reach (D-115)', () => {
@@ -75,13 +75,13 @@ describe('what an agent key may reach (D-115)', () => {
 describe('an agent key is its sponsor publishing (D-115)', () => {
   const creators = [
     { id: 'alex', handle: 'frunkq', role: 'admin', state: 'active', agent_for: null },
-    { id: 'bot', handle: 'claude-agent', role: 'user', state: 'active', agent_for: 'alex' },
+    { id: 'bot', handle: 'tars', role: 'user', state: 'active', agent_for: 'alex' },
     { id: 'off', handle: 'old-agent', role: 'user', state: 'suspended', agent_for: 'alex' }
   ];
   it('resolves to the sponsor with the agent named, and a plain key to its own account', async () => {
     const { sb } = fakeEnv({ creators });
     const v = await viewerForKeyHolder(sb, await readKeyHolder(sb, 'bot'));
-    expect(v).toMatchObject({ id: 'alex', role: 'admin', agent: { id: 'bot', handle: 'claude-agent' } });
+    expect(v).toMatchObject({ id: 'alex', role: 'admin', agent: { id: 'bot', handle: 'tars' } });
     const own = await viewerForKeyHolder(sb, await readKeyHolder(sb, 'alex'));
     expect(own).toMatchObject({ id: 'alex' });
     expect(own).not.toHaveProperty('agent');
@@ -142,3 +142,14 @@ describe('0052, as the code assumes it', () => {
     expect(sql).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
   });
 });
+
+describe('0053, the agent is Tars', () => {
+  const sql = readFileSync('db/migrations/0053_agent_is_tars.sql', 'utf8');
+  it('renames an existing claude-agent in place only when tars is free, and names new agents by handle', () => {
+    expect(sql).toMatch(/update creators set handle = 'tars', display_name = 'Tars'\s+where handle = 'claude-agent' and agent_for is not null\s+and not exists \(select 1 from creators where handle = 'tars'\)/);
+    expect(sql).toMatch(/initcap\(replace\(p_agent, '-', ' '\)\)/);
+    expect(sql).toMatch(/revoke execute on function v4_agent_key\(text, text\) from public, anon, authenticated/);
+    expect(sql).not.toMatch(/\b(delete from|drop table|truncate)\b/i);
+  });
+});
+

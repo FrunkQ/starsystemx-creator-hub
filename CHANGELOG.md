@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.81.1 - 2026-12-17
+
+**The agent is Tars.** Versions it publishes say "pushed by Tars" on their listing's page. Database
+change 0053 renames an agent already made under its old name; its key keeps working.
+
 ## 0.81.0 - 2026-12-17
 
 **Claude can publish SSE4 packs for the owner.** A new kind of account, an agent, publishes new packs

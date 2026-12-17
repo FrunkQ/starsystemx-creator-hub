@@ -3099,4 +3099,6 @@ may not set a cover or the card's screen, and it releases only pushes it staged 
 a version or a campaign revision; a published version never changes (0046). A new version updating its
 listing's title and summary is what any new version does. Suspending the agent, or its sponsor, stops
 the key at once. The push script is `tools/agent-push.mjs` (docs/agent-push.md).
-
+The agent is Tars (Alex 17 Dec: "pushed by Tars - you have a name now"): handle `tars`, shown "Tars";
+0053 renames an agent already made as `claude-agent` in place (same account and keys) and names new
+agents after their handle. A listing's versions say "pushed by <agent name>".

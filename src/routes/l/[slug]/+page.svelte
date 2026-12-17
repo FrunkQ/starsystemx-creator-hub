@@ -119,7 +119,7 @@
 <h2>{l.kind === 'pack' ? 'Versions' : 'Revisions'}</h2>
 <ul class="versions">
   {#each v.items as i (i.id)}
-    <li><a href="/v/{i.slug}">{l.kind === 'pack' ? i.pack_version : `Revision ${i.revision ?? 1}`}</a> <span class="dim">{i.created_at.slice(0, 10)}{i.state !== 'public' ? ` · ${i.state}` : ''}</span></li>
+    <li><a href="/v/{i.slug}">{l.kind === 'pack' ? i.pack_version : `Revision ${i.revision ?? 1}`}</a> <span class="dim">{i.created_at.slice(0, 10)}{i.state !== 'public' ? ` · ${i.state}` : ''}{i.pushed_by && data.pushedBy[i.pushed_by] ? ` · pushed by ${data.pushedBy[i.pushed_by]}` : ''}</span></li>
   {/each}
 </ul>
 <p class="dim small">A published version never changes, and stays available to campaigns that use it.</p>
