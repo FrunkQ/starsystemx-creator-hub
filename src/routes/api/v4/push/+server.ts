@@ -18,6 +18,7 @@ import { stagePush, releasePush, fromBase64, MAX_PUSH_BYTES, MAX_PUSH_FILES, typ
 import { MAX_PICTURES, MAX_PICTURE_BYTES } from '$lib/v4/picture';
 import { ATTESTATION_TEXT_VERSION } from '$lib/attestation';
 import { loadSite } from '$lib/server/site';
+import { agentPushProblems } from '$lib/server/agent';
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const bad = (status: number, code: string, message: string) => json({ ok: false, code, message, push: null, items: [], problems: [message] }, { status });
@@ -35,6 +36,11 @@ export const POST: RequestHandler = async ({ request, platform, locals, url }) =
   const body = await request.json().catch(() => null);
   if (!isObj(body)) return bad(400, 'not-json', 'A push is one JSON document.');
   if (body.attest !== true) return bad(400, 'attest', 'Please confirm the rights statement first (attest: true).');
+  // An agent's key (D-115) adds files and versions; it never changes a listing's cover or card screen.
+  if (viewer!.agent) {
+    const refused = agentPushProblems(body);
+    if (refused.length) return json({ ok: false, code: 'agent', message: refused[0], push: null, items: [], problems: refused }, { status: 400 });
+  }
 
   const filesRaw = Array.isArray(body.files) ? body.files : [];
   if (!filesRaw.length) return bad(400, 'no-file', 'A push needs at least one file.');

@@ -26,6 +26,11 @@ export interface Viewer {
    * column on a query that happens anyway, rather than a second query on every page.
    */
   comments_seen_at?: string | null;
+  /**
+   * Set when the request came with an AGENT's app key (D-115, server/agent.ts): the viewer is the
+   * agent's sponsor, and this names the agent that is actually acting. Only the push routes see it.
+   */
+  agent?: { id: string; handle: string };
 }
 
 /** Resolve the signed-in creator from a Supabase access token. Null when signed out. */

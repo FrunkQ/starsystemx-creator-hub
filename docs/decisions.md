@@ -3083,3 +3083,20 @@ refusing. /upload/v4 redirects to /upload; /api/v4/upload stays as a thin wrappe
 non-admins and refuses SSE4 web uploads from them; direct pages, downloads, /api/v4/* and the app's push
 are untouched. The fingerprint stays optional on push (the app sends it and re-checks after download);
 the web form never asks.
+
+### D-115. Agent accounts publish for their sponsor, add-only and live (17 Dec 2026)
+
+Alex: "a way for YOU to easily add new files and versions without me doing it by hand... give yourself
+a special account... live at once". An agent account is a `creators` row with `agent_for` (migration
+0052): no Supabase user, so nobody signs in as it; the owner mints its app keys with
+`v4_agent_key(agent, sponsor)` and revokes them with `v4_agent_revoke(agent)` in the SQL editor (both
+off the public API). A request with an agent's key is the SPONSOR as viewer, carrying `viewer.agent`
+(server/agent.ts): the sponsor's pack ids, `sse.*` right and listings apply, so the official packs keep
+one owner who can still upload and withdraw by hand; every push and item is stamped `pushed_by`, and the
+audit row names the agent. The key reaches only POST /api/v4/push, GET /api/v4/push/<id> and POST
+/api/v4/push/<id>/release (hooks.server.ts answers 403 elsewhere, before any route runs); within a push it
+may not set a cover or the card's screen, and it releases only pushes it staged itself. It adds a pack,
+a version or a campaign revision; a published version never changes (0046). A new version updating its
+listing's title and summary is what any new version does. Suspending the agent, or its sponsor, stops
+the key at once. The push script is `tools/agent-push.mjs` (docs/agent-push.md).
+

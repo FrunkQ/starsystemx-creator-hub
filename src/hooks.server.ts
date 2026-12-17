@@ -4,6 +4,7 @@ import { version } from '$app/environment';
 import { db, authClient, isDbTimeout, DB_UNREACHABLE } from '$lib/server/db';
 import { viewerFromToken } from '$lib/server/auth';
 import { creatorForToken } from '$lib/server/devicePairing';
+import { readKeyHolder, viewerForKeyHolder, agentMayUse, AGENT_REFUSED } from '$lib/server/agent';
 import { ACCESS_COOKIE, REFRESH_COOKIE, setSession, clearSession } from '$lib/server/session';
 import { PUBLIC_CORS, preflight, isAppApi, isAppOrigin, appCors } from '$lib/server/cors';
 import { loadGates } from '$lib/server/config';
@@ -114,15 +115,22 @@ export const handle: Handle = async ({ event, resolve }) => {
     // session is never confused for one. Deliberately narrower: it identifies a creator to publish
     // AS, and carries none of a session's power over the account itself.
     if (!event.locals.viewer) {
+      let agentKey = false;
       try {
         const creatorId = await creatorForToken(sb, access);
         if (creatorId) {
-          const { data } = await sb.from('creators')
-            .select('id, handle, role, state, comments_seen_at').eq('id', creatorId).maybeSingle();
-          event.locals.viewer = data ?? null;
+          const data = await readKeyHolder(sb, creatorId);
+          agentKey = !!data?.agent_for;
+          // AN AGENT'S KEY (D-115, server/agent.ts) is its sponsor publishing, and nothing else.
+          event.locals.viewer = await viewerForKeyHolder(sb, data);
         }
       } catch {
         event.locals.viewer = null;
+      }
+      if (agentKey && !agentMayUse(event.request.method, event.url.pathname)) {
+        return new Response(JSON.stringify({ ok: false, code: 'agent-key', message: AGENT_REFUSED }), {
+          status: 403, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }
+        });
       }
     }
   }
