@@ -1,17 +1,19 @@
-# Agent push: Claude publishing packs for the owner (D-115)
+# Agent push: Tars publishing packs for the owner (D-115)
 
 An **agent account** publishes new SSE4 packs, new versions and new campaign revisions **for its
 sponsor**, live at once, so the owner does not upload each one by hand. What it publishes lands on the
-sponsor's own listings, stamped `pushed_by` the agent. Its key reaches only the push and its release;
+sponsor's own listings, stamped `pushed_by` the agent; a listing's version list says "pushed by Tars". Its key reaches only the push and its release;
 every other route answers 403. It never changes or deletes anything already published.
 
 ## The owner, once
 
-1. Run `db/migrations/0052_agent_accounts.sql` in the Supabase SQL editor.
+1. Run `db/migrations/0052_agent_accounts.sql`, then `0053_agent_is_tars.sql`, in the Supabase SQL
+   editor. If you already made a key as `claude-agent`, 0053 renames that account to `tars` ("Tars")
+   in place and the key keeps working: skip step 2.
 2. Run, with your own Explorers handle:
 
    ```sql
-   select v4_agent_key('claude-agent', '<your handle>');
+   select v4_agent_key('tars', '<your handle>');
    ```
 
    The first run makes the account. Every run prints a **new key once**; only its hash is kept.
@@ -23,7 +25,7 @@ every other route answers 403. It never changes or deletes anything already publ
    - **Your PC** (Remote Control): a file outside every repository, such as
      `C:\Development\.explorers-agent-key`, used with `--key-file`.
 
-**Switch it off:** `select v4_agent_revoke('claude-agent');` revokes every key (answers how many).
+**Switch it off:** `select v4_agent_revoke('tars');` revokes every key (answers how many).
 Suspending the account on its admin page stops it too. **See it:**
 
 ```sql

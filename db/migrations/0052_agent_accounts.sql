@@ -13,10 +13,10 @@
 -- item (`insert into v4_items select item.*`), so it is unchanged. Safe to run twice.
 --
 -- AFTER RUNNING, in the SQL editor:
---   select v4_agent_key('claude-agent', '<your handle>');
+--   select v4_agent_key('tars', '<your handle>');
 -- makes the account (first time) and prints a new key ONCE. Keep it like a password. To switch every
 -- key off:
---   select v4_agent_revoke('claude-agent');
+--   select v4_agent_revoke('tars');
 -- (answers how many keys it revoked). Suspending the account on its admin page also stops it at once.
 -- To see the agent and its keys:
 --   select c.handle, c.agent_for, t.name, t.created_at, t.last_used_at, t.revoked_at
