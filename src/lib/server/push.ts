@@ -260,7 +260,7 @@ export async function stagePush(
     const row = item.kind === 'pack' ? packRow(item, base, out.slug!) : campaignRow(item, base, out.slug!);
     staged[x.index] = {
       name: out.name, listing, contents,
-      row: { ...row, ...(fingerprint ? { pack_fingerprint: fingerprint } : {}), ...(holds ? { holds } : {}), ...(sketch ? { sketch } : {}), licence_id: licenceId, built_on: item.builtOn },
+      row: { ...row, ...(fingerprint ? { pack_fingerprint: fingerprint } : {}), ...(viewer.agent ? { pushed_by: viewer.agent.id } : {}), ...(holds ? { holds } : {}), ...(sketch ? { sketch } : {}), licence_id: licenceId, built_on: item.builtOn },
       preview: out
     };
     allContents[x.index] = contents;
@@ -312,7 +312,9 @@ export async function stagePush(
   const expiresAt = new Date(Date.now() + PUSH_DAYS * 864e5).toISOString();
   const { error } = await sb.from('v4_pushes').insert({
     id, creator_id: viewer.id, state: 'staged', files: staged, pictures, problems: [],
-    listing: { ...listingIn, fan: listingIn.fan }, created_at: now, expires_at: expiresAt
+    listing: { ...listingIn, fan: listingIn.fan }, created_at: now, expires_at: expiresAt,
+    // An agent's push (D-115) names the agent; a maker's own push leaves the column out (absent before 0052).
+    ...(viewer.agent ? { pushed_by: viewer.agent.id } : {})
   });
   if (error) throw new Error('could not stage the push: ' + error.message);
   return { ok: true, push: { id, expiresAt, state: 'staged' }, items, pictures: pictureOut, problems: [] };
@@ -325,6 +327,11 @@ export type ReleaseResult =
 /** Make every file of a staged push public, or none (0048's v4_release_push). */
 export async function releasePush(env: HubEnv, sb: Db, viewer: Viewer, pushId: string, siteUrl: string): Promise<ReleaseResult> {
   if (!/^[0-9a-f-]{36}$/i.test(pushId)) return { ok: false, status: 404, code: 'not-found', message: 'There is no such push.' };
+  // An agent releases only what it staged itself (D-115), never a push its sponsor left waiting.
+  if (viewer.agent) {
+    const { data: mine } = await sb.from('v4_pushes').select('pushed_by').eq('id', pushId).maybeSingle();
+    if (!mine || mine.pushed_by !== viewer.agent.id) return { ok: false, status: 409, code: 'not-staged', message: 'An agent may release only a push it staged itself.' };
+  }
   const { data, error } = await sb.rpc('v4_release_push', { p_push: pushId, p_creator: viewer.id });
   if (error) {
     const code = error.code ?? '';
@@ -364,7 +371,8 @@ export async function releasePush(env: HubEnv, sb: Db, viewer: Viewer, pushId: s
     id: crypto.randomUUID(), creator_id: viewer.id, system_id: null, novel_hashes: 0, total_hashes: 0,
     bytes, is_update: false, flagged: false, outcome: 'ok', reason: 'v4-push'
   } as never);
-  await audit.record(sb, viewer.id, 'v4.push', 'v4_push:' + pushId, undefined, { items: out.map((o) => o.slug) });
+  await audit.record(sb, viewer.agent?.id ?? viewer.id, 'v4.push', 'v4_push:' + pushId, undefined,
+    { items: out.map((o) => o.slug), ...(viewer.agent ? { agent: viewer.agent.handle, for: viewer.handle } : {}) });
   return {
     ok: true, push: { id: pushId, expiresAt: push?.expires_at ?? '', state: 'released' },
     items: out.map((o) => ({ slug: o.slug, listing: slugOf.get(o.listing_id) ?? '', revision: o.revision ?? null, url: `${siteUrl}/l/${slugOf.get(o.listing_id) ?? ''}` }))

@@ -67,6 +67,8 @@ export type CreatorRow = {
   comments_mailed_at?: string | null;
   account_tier: AccountTier;
   created_at: string;
+  /** 0052 (D-115): set on an agent account, the creator it publishes for. Absent before 0052 runs. */
+  agent_for?: string | null;
 }
 
 export type AssetRowDb = {
@@ -567,6 +569,8 @@ export type V4ItemRow = {
   licence_id?: string | null;
   built_on?: unknown[];
   push_id?: string | null;
+  /** 0052 (D-115): the agent account that pushed it for its maker; null when the maker did. */
+  pushed_by?: string | null;
 };
 
 /** Every pack id ever published and who claimed it; `creator_id` null once that account is deleted (0046). */
@@ -616,6 +620,8 @@ export type V4PushRow = {
   created_at: string;
   expires_at: string;
   released_at: string | null;
+  /** 0052 (D-115): the agent account that made the push for its maker; null when the maker did. */
+  pushed_by?: string | null;
 };
 
 export type V4ListingPictureRow = {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.81.0 - 2026-12-17
+
+**Claude can publish SSE4 packs for the owner.** A new kind of account, an agent, publishes new packs
+and new versions on its sponsor's behalf, live at once, so the owner no longer uploads each one by
+hand. Everything it publishes lands on the owner's own listings, marked as pushed by the agent. Its key
+can only publish: it cannot withdraw, remove or change anything already there, choose a cover, or open
+any account or admin page. Needs database change 0052; the owner makes the key with one SQL line and
+can switch it off with another (docs/agent-push.md).
+
 ## 0.80.2 - 2026-12-16
 
 **Report a site problem.** A link at the foot of every page opens the site's GitHub forms for a bug or an idea;
