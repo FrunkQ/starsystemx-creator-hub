@@ -57,6 +57,9 @@ export function isAppApi(pathname: string): boolean {
   return pathname === '/api/v4/push'
     || pathname.startsWith('/api/v4/push/')
     || /^\/api\/v4\/listing\/[^/]+\/(removal|shelf|pictures)$/.test(pathname)
+    // Reports sent from the app (D-116): send, read your own, answer.
+    || pathname === '/api/v4/feedback'
+    || pathname.startsWith('/api/v4/feedback/')
     || pathname === '/api/device/start'
     || pathname === '/api/device/poll';
 }

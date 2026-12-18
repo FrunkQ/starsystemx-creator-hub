@@ -3102,3 +3102,21 @@ the key at once. The push script is `tools/agent-push.mjs` (docs/agent-push.md).
 The agent is Tars (Alex 17 Dec: "pushed by Tars - you have a name now"): handle `tars`, shown "Tars";
 0053 renames an agent already made as `claude-agent` in place (same account and keys) and names new
 agents after their handle. A listing's versions say "pushed by <agent name>".
+
+### D-116. Reports sent through Explorers, filed on GitHub by Tars (18 Dec 2026)
+
+Alex: "If the users never feel they leave SSE - that is even better - use the mechanisms we have" (after GitHub hid
+a reporter's account and both of their issues answered 404). The fourth package of SSE4's feedback design (FB4,
+accepted 16 Dec: people with no GitHub account report through their Explorers sign-in). A signed-in explorer sends a
+problem or an idea from SSE4 with the device pairing key it already holds (POST /api/v4/feedback, cors.ts app routes)
+or from the site's Your reports page (/reports, linked from the footer and the account page); GET /api/v4/feedback
+lists their own with Tars's replies, and POST /api/v4/feedback/<code>/note answers one. Kept in feedback_reports and
+feedback_notes (migration 0054, server only). The hub never calls GitHub: Tars collects with his agent key (GET
+/api/v4/feedback/queue: reports to file inside the daily ceiling, answers to carry, filed reports still moving), files
+each issue under his own GitHub App crediting the explorer's handle, and writes back the issue number, state, bin,
+his replies (by GitHub comment id, kept once) and which answers he carried (POST /api/v4/feedback/<code>/tars). An
+agent key reaches those two routes beside the push, and cannot send reports for its sponsor. Limits are config rows:
+3 reports a day, 10 when trusted (Alex 16 Dec), 20 answers a day, 100 filed a day from everyone (past it they wait).
+Reports are public on GitHub under the explorer's handle, and the forms say so. Deleting an account deletes its rows
+here; issues already filed stay on GitHub under Tars's name. The cloud-network challenge (flood-protection.md step 4)
+leaves out /api/v4/push and /api/v4/feedback/ so Tars's cloud runs get through; each needs a valid key.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.82.0 - 2026-12-18
+
+**Report a problem without a GitHub account.** Signed-in explorers can send a problem or an idea about Star System
+Explorer 4, Star System Explorer 3 or this site from the new Your reports page, or straight from inside SSE4, and
+follow it there: where it stands, what Tars said, and a box to answer. Tars, the StarSystemX support AI, files each
+one on GitHub under his own name with your handle, so the work is still tracked in public. Up to 3 reports a day, or
+10 for trusted explorers. Needs database change 0054.
+
 ## 0.81.1 - 2026-12-17
 
 **The agent is Tars.** Versions it publishes say "pushed by Tars" on their listing's page. Database

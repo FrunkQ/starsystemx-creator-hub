@@ -130,6 +130,16 @@ export interface Gates {
    * refuses an EU billing country and says why.
    */
   paid_packs_sell_eu: boolean;
+
+  // REPORTS THROUGH EXPLORERS (0054, D-116). Signed-in explorers send problems and ideas from SSE4 or
+  // the Your reports page; Tars files them on GitHub. Alex 16 Dec 2026: "An untrusted user would be 3,
+  // Trusted 10" a day.
+  feedback_enabled: boolean;
+  reports_per_user_per_day: number;
+  trusted_reports_per_user_per_day: number;
+  report_notes_per_user_per_day: number;
+  /** Reports Tars files on GitHub in 24 hours from everyone together; past it they queue. */
+  reports_filed_per_day: number;
 }
 
 // Used only when a key is absent from the table - a missing row must never mean "no limit".
@@ -211,7 +221,13 @@ export const GATE_FALLBACKS: Gates = {
   paid_packs_price_steps: [300, 500, 800],
   paid_packs_payout_floor_pence: 2500,
   paid_packs_hold_days: 30,
-  paid_packs_sell_eu: false
+  paid_packs_sell_eu: false,
+
+  feedback_enabled: true,
+  reports_per_user_per_day: 3,
+  trusted_reports_per_user_per_day: 10,
+  report_notes_per_user_per_day: 20,
+  reports_filed_per_day: 100
 };
 
 /**

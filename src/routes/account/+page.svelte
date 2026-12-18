@@ -151,6 +151,11 @@
 </div>
 
 <div class="panel">
+  <h2>Your reports</h2>
+  <p class="muted">
+    Problems and ideas you sent, and what Tars said: <a href="/reports">Your reports</a>. No GitHub account needed.
+  </p>
+
   <h2>Connected apps</h2>
   {#if !data.tokens.length}
     <p class="muted">

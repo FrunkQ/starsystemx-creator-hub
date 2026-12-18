@@ -49,7 +49,7 @@ They are not under *Workers & Pages*.
    *Custom rule*. Name it "Explorers: challenge cloud networks". *Edit expression* and paste:
 
    ```
-   (http.host eq "explorers.starsystemx.com" and not cf.client.bot and not starts_with(http.request.uri.path, "/api/webhooks/") and not starts_with(http.request.uri.path, "/api/admin/") and ip.src.asnum in {16509 14618 8075 396982 15169 45102 37963 132203 45090 136907 55990 14061 16276 24940 63949 20473})
+   (http.host eq "explorers.starsystemx.com" and not cf.client.bot and not starts_with(http.request.uri.path, "/api/webhooks/") and not starts_with(http.request.uri.path, "/api/admin/") and not starts_with(http.request.uri.path, "/api/v4/push") and not starts_with(http.request.uri.path, "/api/v4/feedback/") and ip.src.asnum in {16509 14618 8075 396982 15169 45102 37963 132203 45090 136907 55990 14061 16276 24940 63949 20473})
    ```
 
    Action **Managed Challenge**. Those are Amazon, Microsoft, Google Cloud, Alibaba, Tencent, Huawei
@@ -59,6 +59,9 @@ They are not under *Workers & Pages*.
    **Webhooks** (`/api/webhooks/`) are left out, because Patreon and payment providers send them
    from Amazon and Google servers. **A new webhook must live under `/api/webhooks/`** or this rule
    will challenge it. The Worker's own scraper check skips that path too (`hooks.server.ts`).
+   **Tars** (D-115, D-116) publishes packs (`/api/v4/push`) and files reports (`/api/v4/feedback/queue` and
+   `/api/v4/feedback/<code>/tars`) from Claude's cloud sessions, so both paths are left out too. Each answers
+   only a valid key (an agent's or a paired app's), so a stranger from a cloud network gets a 401, not a page.
    **Our own automation:** trailer capture and GPU filming run on the owner's PC, on a home
    connection, so they are not affected. Checks run from Claude's cloud sessions come from a cloud
    network and would be challenged (they cannot reach the live site through their proxy today in
