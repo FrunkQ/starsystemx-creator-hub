@@ -30,6 +30,8 @@ export const TABLES = [
   // SSE4 items first: they are the newest, and a published pack exists nowhere else.
   'v4_items', 'v4_reports', 'v4_pack_ids', 'v4_pack_versions',
   'v4_listings', 'v4_listing_pictures', 'v4_contents', 'v4_removal_requests',
+  // Reports sent through Explorers and their conversations (0054, D-116).
+  'feedback_reports', 'feedback_notes',
   'creators', 'creator_identities', 'systems', 'bodies', 'constructs', 'system_assets', 'assets',
   'system_screenshots', 'asset_claims', 'attestations', 'hearts', 'comments', 'reports', 'config',
   'creator_badges', 'entitlements', 'app_tokens', 'upload_events', 'download_events', 'traffic_daily',

@@ -676,6 +676,37 @@ export type V4ReportRow = {
   created_at: string;
 };
 
+// Reports sent through Explorers and their conversation (0054, D-116, server/feedback.ts).
+export type FeedbackReportRow = {
+  id: string;
+  reporter_id: string;
+  product: 'sse4' | 'sse3' | 'explorers';
+  kind: 'broken' | 'import' | 'idea';
+  title: string;
+  what: string;
+  expected: string;
+  context: string;
+  code: string;
+  follows: number | null;
+  state: string;
+  bin: string | null;
+  repo: string | null;
+  issue_number: number | null;
+  created_at: string;
+  filed_at: string | null;
+  updated_at: string;
+};
+
+export type FeedbackNoteRow = {
+  id: string;
+  report_id: string;
+  author: 'reporter' | 'tars';
+  body: string;
+  created_at: string;
+  carried_at: string | null;
+  github_id: number | null;
+};
+
 export interface Database {
   public: {
     Tables: {
@@ -732,6 +763,8 @@ export interface Database {
       v4_listing_pictures: Table<V4ListingPictureRow>;
       v4_contents: Table<V4ContentRow>;
       v4_removal_requests: Table<V4RemovalRequestRow>;
+      feedback_reports: Table<FeedbackReportRow>;
+      feedback_notes: Table<FeedbackNoteRow>;
     };
     Views: { [_ in never]: never };
     Functions: {

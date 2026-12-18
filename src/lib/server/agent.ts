@@ -17,16 +17,19 @@
 import type { Db } from './database.types';
 import type { Viewer } from './auth';
 
-/** What an agent's key may reach: the push, reading a push back, and its release. Nothing else. */
+/** What an agent's key may reach: the push, reading a push back, its release, and the report queue (D-116). Nothing else. */
 export function agentMayUse(method: string, pathname: string): boolean {
   const m = method.toUpperCase();
   if (pathname === '/api/v4/push') return m === 'POST' || m === 'OPTIONS';
   if (/^\/api\/v4\/push\/[0-9a-f-]{36}$/i.test(pathname)) return m === 'GET' || m === 'OPTIONS';
   if (/^\/api\/v4\/push\/[0-9a-f-]{36}\/release$/i.test(pathname)) return m === 'POST' || m === 'OPTIONS';
+  // Tars files reports sent through Explorers on GitHub and writes back (D-116, server/feedback.ts).
+  if (pathname === '/api/v4/feedback/queue') return m === 'GET' || m === 'OPTIONS';
+  if (/^\/api\/v4\/feedback\/r-[0-9a-z]{7}\/tars$/.test(pathname)) return m === 'POST' || m === 'OPTIONS';
   return false;
 }
 
-export const AGENT_REFUSED = 'An agent key may only publish (POST /api/v4/push and its release). Everything else needs the owner.';
+export const AGENT_REFUSED = 'An agent key may only publish (POST /api/v4/push and its release) and file reports (the report queue). Everything else needs the owner.';
 
 /**
  * Things a push from an agent may not do, in words, or [] when it may go. The push itself is add-only

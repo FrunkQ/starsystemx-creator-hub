@@ -57,3 +57,15 @@ node tools/agent-push.mjs sol-today-0.9.0.sse-pack.json --what-changed "Adds the
 | Add listing pictures (reviewed like any) | Open any page, account, admin or manage route |
 
 A new version updates its listing's title and summary from the new file, as any new version does.
+
+## Reports (D-116)
+
+The same key lets Tars file reports explorers send through the hub (from SSE4 or the site's Your reports page):
+
+- `GET /api/v4/feedback/queue` answers `{ file, carry, follow, filed_today, ceiling }`: reports to file on GitHub,
+  the explorers' answers to carry to their issues, and filed reports still moving.
+- `POST /api/v4/feedback/<code>/tars` with `{ repo, number }` once filed, then `{ state, bin, replies: [{ id, body,
+  at }], carried: [note ids] }` as things move. Replies are kept once by GitHub comment id.
+
+SSE4's `scripts/feedback/explorers.mjs sync` does all of it each first-pass run. The key still cannot send a report
+for its sponsor, read anyone's list, or change anything published.
