@@ -7,6 +7,7 @@ import { preflight } from '$lib/server/cors';
 import { loadSite } from '$lib/server/site';
 import { loadListing, pictureUrl } from '$lib/server/listing';
 import { isServed } from '$lib/server/v4';
+import { licenceIdOf } from '$lib/v4/licence';
 import { ensureCard } from '$lib/server/pictures';
 
 export const GET: RequestHandler = async ({ platform, params, url, setHeaders }) => {
@@ -37,7 +38,7 @@ export const GET: RequestHandler = async ({ platform, params, url, setHeaders })
     newest: view.newest ? view.newest.slug : null,
     items: view.items.filter((i) => isServed(i.state)).map((i) => ({
       slug: i.slug, version: i.pack_version, revision: i.revision ?? null, sha256: i.sha256, byteSize: i.byte_size,
-      fingerprint: i.pack_fingerprint ?? null, licenceId: i.licence_id ?? null, publishedAt: i.created_at,
+      fingerprint: i.pack_fingerprint ?? null, licenceId: i.licence_id ?? licenceIdOf(i.licence), publishedAt: i.created_at,
       url: `${site.url}/api/v4/${i.slug}`, fileUrl: `${site.url}/api/v4/${i.slug}/file`
     })),
     contents: view.contents.map((c) => ({ key: c.key, id: c.thing_id, name: c.name, figures: c.figures })),

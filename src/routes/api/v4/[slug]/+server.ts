@@ -11,6 +11,7 @@ import { shelfOf } from '$lib/v4/read';
 import { fanWorkHeader } from '$lib/fanWork';
 import { v4Badges } from '$lib/itemBadges';
 import { listingSlugOf } from '$lib/server/listing';
+import { licenceIdOf } from '$lib/v4/licence';
 
 export const GET: RequestHandler = async ({ platform, params, url, setHeaders }) => {
   const env = platform?.env;
@@ -63,7 +64,7 @@ export const GET: RequestHandler = async ({ platform, params, url, setHeaders })
     // The page it belongs to (0048, D-110): every version or revision. A pack's is its pack id.
     listing: listing ? { slug: listing, url: `${site.url}/l/${listing}`, data: `${site.url}/api/v4/listing/${listing}` } : null,
     revision: item.revision ?? null,
-    licenceId: item.licence_id ?? null,
+    licenceId: item.licence_id ?? licenceIdOf(item.licence),
     builtOn: item.built_on ?? []
   });
 };

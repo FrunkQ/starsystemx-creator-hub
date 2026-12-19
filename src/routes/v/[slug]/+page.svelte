@@ -1,11 +1,14 @@
 <script lang="ts">
   import { whatItHolds } from '$lib/v4/read';
+  import { licenceIdOf, licenceWords } from '$lib/v4/licence';
   import { fanWorkNotice } from '$lib/fanWork';
   import { sse4OpenUrl } from '$lib/addresses';
   import { enhance } from '$app/forms';
   import ItemBadges from '$lib/components/ItemBadges.svelte';
   import { v4Badges } from '$lib/itemBadges';
   let { data, form } = $props();
+  // The licence in words with what others may do (D-117): one licence or an AND / OR mix of known ones.
+  const licenceText = (terms: string | null, asWritten: string | null) => { const w = licenceWords(terms, asWritten); return `${w.label}: others may ${w.may}`; };
   let editing = $state(false);
   const it = $derived(data.item);
   let copied = $state(false);
@@ -92,10 +95,10 @@
     <dt>Holds</dt><dd>{whatItHolds(it, 99) || 'nothing listed'}</dd>
     <dt>Needs</dt><dd>{#if it.requires.length}{#each it.requires as r, i (r.id)}<span class="mono">{r.id} {r.range}</span>{i < it.requires.length - 1 ? ', ' : ''}{/each}{:else}no other packs{/if}</dd>
     <dt>Kernel</dt><dd class="mono">{it.kernel_range}</dd>
-    <dt>Licence</dt><dd>{it.licence}</dd>
+    <dt>Licence</dt><dd>{licenceText(it.licence_id ?? licenceIdOf(it.licence), it.licence)}</dd>
   {:else}
     {#if it.revision}<dt>Revision</dt><dd>{it.revision}</dd>{/if}
-    {#if it.licence_id}<dt>Licence</dt><dd>{it.licence_id}</dd>{/if}
+    {#if it.licence_id}<dt>Licence</dt><dd>{licenceText(it.licence_id, null)}</dd>{/if}
     <dt>Universe</dt><dd class="mono">{it.universe_root}</dd>
     <dt>Events</dt><dd>{it.event_count}</dd>
     <dt>State hash</dt><dd class="mono">{it.state_hash}</dd>

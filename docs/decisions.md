@@ -3120,3 +3120,18 @@ agent key reaches those two routes beside the push, and cannot send reports for 
 Reports are public on GitHub under the explorer's handle, and the forms say so. Deleting an account deletes its rows
 here; issues already filed stay on GitHub under Tars's name. The cloud-network challenge (flood-protection.md step 4)
 leaves out /api/v4/push and /api/v4/feedback/ so Tars's cloud runs get through; each needs a valid key.
+
+### D-117. Combined licences: SPDX expressions of known licences (19 Dec 2026)
+
+Alex chose "Fix the store" (19 Dec) when History of spaceflight 0.8.1 (licence "CC-BY-4.0 AND Apache-2.0", data under
+CC BY, code under Apache) was reported as not on the list and treated as all rights reserved. The store now reads a
+licence as one known licence or an SPDX expression of known licences joined by AND / OR, with brackets
+(`src/lib/v4/licence.ts` `readLicence`), and keeps it canonically ("CC-BY-4.0 AND Apache-2.0") in `licence_id`.
+Known means the shared list from SSE4's push-goes.json plus two licences the store READS but the app does not offer
+for a push, Apache-2.0 and MIT (`READ_ONLY_ROWS`; a row of the same id in push-goes.json wins). An unknown licence
+anywhere in an expression makes the whole of it unknown, so all rights reserved, as before. Exceptions (WITH) are
+refused in words, not judged. AND applies every part's terms (copy only if all allow it; share-alike or
+non-commercial if any part is, and a copy must carry each share-alike part); OR counts as its most open choice. A
+campaign's chosen licence on a push stays one from the shared list. Pages and the API read the file's own licence
+when no `licence_id` was kept, so versions already published (null `licence_id`) show their real terms with no
+database change and nothing republished.

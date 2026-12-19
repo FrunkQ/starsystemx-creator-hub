@@ -86,7 +86,7 @@
 
 <dl class="panel facts">
   <dt>Made by</dt><dd>{v.maker?.display_name ?? v.maker?.handle ?? 'unknown'}</dd>
-  <dt>Licence</dt><dd>{#if v.licence.url}<a href={v.licence.url} rel="noopener">{v.licence.label}</a>{:else}{v.licence.label}{/if}: others may {v.licence.may}.</dd>
+  <dt>Licence</dt><dd>{#each v.licence.pieces as p, i (i)}{#if p.url}<a href={p.url} rel="noopener">{p.text}</a>{:else}{p.text}{/if}{/each}: others may {v.licence.may}.</dd>
   {#if l.kind === 'pack'}<dt>Pack id</dt><dd class="mono">{l.key}</dd>{/if}
   {#if data.newestLine}<dt>Holds</dt><dd>{data.newestLine}</dd>{/if}
   {#if v.builtOn.length}

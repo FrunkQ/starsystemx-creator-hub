@@ -9,7 +9,7 @@
 // versions, so nothing here waits on the migration.
 import type { Db, V4ItemRow, V4ListingRow, V4ListingPictureRow, V4ContentRow } from './database.types';
 import { isServed, NO_TABLE, packSlug } from './v4';
-import { LICENCE_WORDS, licenceIdOf, type LicenceId } from '$lib/v4/licence';
+import { licenceIdOf, licenceWords, type KnownLicence, type LicenceTerms } from '$lib/v4/licence';
 import * as ledger from './ledger';
 
 export interface ListingView {
@@ -22,7 +22,8 @@ export interface ListingView {
   contents: V4ContentRow[];
   /** The cover a visitor sees: the chosen one once approved, else the store's card. */
   cover: string | null;
-  licence: { id: LicenceId | null; label: string; may: string; url: string | null };
+  /** Its licence: terms (one id or an AND / OR expression), label, what others may do, and each licence in it with its link. */
+  licence: { id: LicenceTerms | null; label: string; may: string; url: string | null; parts: { id: KnownLicence; label: string; url: string | null }[]; pieces: { text: string; url: string | null }[] };
   /** Built on: links to the listings it names that are on this store. */
   builtOn: { pack: string; version: string; maker: string | null; title: string | null; url: string | null }[];
   /** Listings that name this one in their built-on list. */
@@ -94,14 +95,10 @@ export async function loadListing(sb: Db, slug: string, viewer: { id: string } |
     builtOn.push({ pack: e.pack, version: e.version, maker: e.maker ?? null, title: ok ? src.title : null, url: ok ? `/l/${e.pack}` : null });
   }
 
-  const licenceId = (listing.licence_id as LicenceId | null) ?? (newest ? licenceIdOf(newest.licence) : null);
-  const words = licenceId ? LICENCE_WORDS[licenceId] : null;
-  const licence = {
-    id: licenceId,
-    label: words?.label ?? (newest?.licence || 'All rights reserved'),
-    may: words?.may ?? LICENCE_WORDS['all-rights-reserved'].may,
-    url: words?.url ?? null
-  };
+  // Read on every visit from the file's own words when nothing was kept (D-117): a pack published before
+  // the store understood its licence (an AND / OR expression) shows its real terms without republishing.
+  const licenceId = (listing.licence_id as LicenceTerms | null) ?? (newest ? licenceIdOf(newest.licence) : null);
+  const licence = { id: licenceId, ...licenceWords(licenceId, newest?.licence) };
   const { data: maker } = await sb.from('creators').select('handle, display_name').eq('id', listing.creator_id).maybeSingle();
   const shown = pictures.filter((p) => p.state === 'shown');
   const cover = shown.find((p) => p.sha256 === listing!.cover_sha256)?.sha256 ?? shown.find((p) => p.source === 'card')?.sha256 ?? null;
