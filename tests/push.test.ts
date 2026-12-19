@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { licenceIdOf, effectiveLicence, readBuiltOn, checkBuiltOn, flatBuiltOn } from '../src/lib/v4/licence';
+import { licenceIdOf, effectiveLicence, readBuiltOn, checkBuiltOn, flatBuiltOn, licenceProblem, licenceRules, licenceWords, allowsCopy } from '../src/lib/v4/licence';
 import { applyGoes, answerFor, GOES, type GoesTable } from '../src/lib/v4/goes';
 import { contentsOf } from '../src/lib/v4/contents';
 import { cleanHolds, holdsLine } from '../src/lib/v4/holds';
@@ -36,9 +36,61 @@ describe('licence ids (design 6.1)', () => {
     expect(licenceIdOf('CC-BY-4.0')).toBe('CC-BY-4.0');
     expect(licenceIdOf('CC BY-SA 4.0')).toBe('CC-BY-SA-4.0');
     expect(licenceIdOf('cc0')).toBe('CC0-1.0');
-    expect(licenceIdOf('Apache-2.0')).toBeNull();
-    expect(effectiveLicence('Apache-2.0')).toBe('all-rights-reserved');
+    expect(licenceIdOf('GPL-3.0')).toBeNull();
+    expect(effectiveLicence('GPL-3.0')).toBe('all-rights-reserved');
     expect(effectiveLicence('cc-by-nc-4.0')).toBe('CC-BY-NC-4.0');
+    // Read, not offered (D-117): code licences beside data.
+    expect(licenceIdOf('Apache-2.0')).toBe('Apache-2.0');
+    expect(licenceIdOf('apache license 2.0')).toBe('Apache-2.0');
+    expect(licenceIdOf('MIT')).toBe('MIT');
+  });
+});
+
+describe('combined licences (SPDX expressions, D-117)', () => {
+  it('reads the History of spaceflight pack licence as both licences, canonically', () => {
+    expect(licenceIdOf('CC-BY-4.0 AND Apache-2.0')).toBe('CC-BY-4.0 AND Apache-2.0');
+    expect(licenceIdOf('  cc by 4.0  and  apache-2.0 ')).toBe('CC-BY-4.0 AND Apache-2.0');
+    expect(licenceIdOf('(CC-BY-4.0 AND Apache-2.0)')).toBe('CC-BY-4.0 AND Apache-2.0');
+    expect(licenceIdOf('CC-BY-4.0 AND CC-BY-4.0')).toBe('CC-BY-4.0');
+    const w = licenceWords('CC-BY-4.0 AND Apache-2.0');
+    expect(w.label).toBe('CC BY 4.0 and Apache 2.0');
+    expect(w.may).toBe('use, copy and change, with credit');
+    expect(w.parts.map((p) => p.id)).toEqual(['CC-BY-4.0', 'Apache-2.0']);
+    expect(w.pieces.filter((p) => p.url).length).toBe(2);
+    expect(allowsCopy('CC-BY-4.0 AND Apache-2.0')).toBe(true);
+  });
+  it('an unknown licence anywhere in an expression makes the whole thing unknown', () => {
+    expect(licenceIdOf('CC-BY-4.0 AND GPL-3.0')).toBeNull();
+    expect(effectiveLicence('CC-BY-4.0 AND GPL-3.0')).toBe('all-rights-reserved');
+    expect(licenceProblem('CC-BY-4.0 AND GPL-3.0')).toMatch(/"GPL-3.0" is not a licence the store knows/);
+    expect(licenceWords(null, 'CC-BY-4.0 AND GPL-3.0')).toMatchObject({ label: 'CC-BY-4.0 AND GPL-3.0', may: 'use it in their games; not copy or change it' });
+  });
+  it('refuses exceptions (WITH) and broken expressions clearly', () => {
+    expect(licenceIdOf('Apache-2.0 WITH LLVM-exception')).toBeNull();
+    expect(licenceProblem('Apache-2.0 WITH LLVM-exception')).toMatch(/exceptions .*not judged/);
+    expect(licenceProblem('CC-BY-4.0 AND')).toMatch(/missing/);
+    expect(licenceProblem('(CC-BY-4.0 AND MIT')).toMatch(/brackets/);
+  });
+  it('AND takes every part\'s terms: share-alike and non-commercial carry through', () => {
+    const r = licenceRules('CC-BY-SA-4.0 AND Apache-2.0');
+    expect(r).toMatchObject({ copy: true, share_alike: true, non_commercial: false, carry: ['CC-BY-SA-4.0'] });
+    expect(licenceWords('CC-BY-SA-4.0 AND Apache-2.0').may).toBe('use, copy and change, with credit; copies carry CC BY-SA 4.0');
+    expect(licenceRules('CC-BY-NC-4.0 AND MIT').non_commercial).toBe(true);
+    expect(licenceRules('all-rights-reserved AND MIT').copy).toBe(false);
+  });
+  it('OR counts as its most open choice, and AND binds tighter than OR', () => {
+    expect(licenceRules('CC-BY-NC-4.0 OR CC0-1.0')).toMatchObject({ copy: true, non_commercial: false, credit: false });
+    expect(licenceIdOf('CC0-1.0 OR CC-BY-4.0 AND Apache-2.0')).toBe('CC0-1.0 OR CC-BY-4.0 AND Apache-2.0');
+    expect(licenceIdOf('MIT AND (CC0-1.0 OR CC-BY-4.0)')).toBe('MIT AND (CC0-1.0 OR CC-BY-4.0)');
+    expect(licenceWords('CC0-1.0 OR CC-BY-4.0').may).toMatch(/^pick one licence; with the most open, anything$/);
+  });
+  it('the built-on check reads expressions: a copy of share-alike mixed work must carry the share-alike part', () => {
+    const l = readBuiltOn([{ pack: 'mix.p', version: '1.0.0' }]).list;
+    const served = new Map([['mix.p@1.0.0', { title: 'Mix', licence: 'CC-BY-SA-4.0 AND Apache-2.0', licence_id: null, priced: false }]]);
+    expect(checkBuiltOn(l, served, { licence: 'CC-BY-4.0', priced: false }).join(' ')).toMatch(/must carry CC BY-SA 4.0/);
+    expect(checkBuiltOn(l, served, { licence: 'CC-BY-SA-4.0', priced: false })).toEqual([]);
+    const open = new Map([['mix.p@1.0.0', { title: 'Mix', licence: 'CC-BY-4.0 AND Apache-2.0', licence_id: null, priced: false }]]);
+    expect(checkBuiltOn(l, open, { licence: 'CC-BY-4.0', priced: false })).toEqual([]);
   });
 });
 

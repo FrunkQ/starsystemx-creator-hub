@@ -25,7 +25,7 @@ import { Gunzip } from 'fflate';
 import { aboutOf } from './packLabel';
 import contentsTable from './pack-contents.json';
 import { applyGoes, packStays } from './goes';
-import { licenceIdOf, readBuiltOn, type BuiltOn, type LicenceId } from './licence';
+import { licenceIdOf, readBuiltOn, type BuiltOn, type LicenceTerms } from './licence';
 
 /** The campaign save tags this site reads. /2 (7 Dec 2026): free packs whole, assets, seats, app stamp. */
 export const CAMPAIGN_SCHEMAS = ['sse.campaign-save/1', 'sse.campaign-save/2'] as const;
@@ -69,8 +69,8 @@ export interface PackSummary {
   requires: { id: string; range: string }[];
   /** Counts for the listing, only the non-zero ones. */
   provides: Record<string, number>;
-  /** Its licence on the shared list, or null when it names none from it (then all rights reserved). */
-  licenceId: LicenceId | null;
+  /** Its licence terms (one known licence or an AND / OR expression of them), or null when not understood (then all rights reserved). */
+  licenceId: LicenceTerms | null;
   /** What it was copied from (`about.built_on`), as written. */
   builtOn: BuiltOn[];
 }
@@ -90,7 +90,7 @@ export interface CampaignSummary {
   campaignId: string | null;
   /** The campaign's licence as written (top-level `licence`), and its id on the shared list. */
   licence: string | null;
-  licenceId: LicenceId | null;
+  licenceId: LicenceTerms | null;
   /** What it was copied from (top-level `built_on`), as written. */
   builtOn: BuiltOn[];
   /** Sections the goes list took out (stays or unknown), for the preview. */

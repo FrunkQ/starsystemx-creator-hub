@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.83.0 - 2026-12-19
+
+**Packs with mixed licences show their real terms.** A pack can carry more than one licence, such as its data under
+CC BY 4.0 and its code under Apache 2.0 ("CC-BY-4.0 AND Apache-2.0"). Explorers used to call that unknown and show
+the pack as all rights reserved; its page now names both licences, links each, and says what others may do. Apache
+2.0 and MIT are understood too. A licence the site does not know, anywhere in the mix, still counts as all rights
+reserved. Packs already published, such as History of spaceflight, show correctly without being published again.
+
 ## 0.82.0 - 2026-12-18
 
 **Report a problem without a GitHub account.** Signed-in explorers can send a problem or an idea about Star System

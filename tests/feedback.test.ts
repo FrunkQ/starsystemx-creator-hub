@@ -138,7 +138,8 @@ describe('the loop', () => {
     expect(after.carry).toEqual([expect.objectContaining({ code, number: 1250, handle: 'ann', body: 'More detail' })]);
     expect(after.follow).toEqual([expect.objectContaining({ code, number: 1250, state: 'received', tars_ids: [] })]);
 
-    const reply = { id: 901, body: 'Confirmed: your rings arrived as moons.', at: '2026-12-18T20:00:00Z' };
+    // Tars answers after the explorer's note, whatever today's date is.
+    const reply = { id: 901, body: 'Confirmed: your rings arrived as moons.', at: new Date(Date.now() + 60_000).toISOString() };
     expect(await tarsUpdate(sb, code, { state: 'confirmed', replies: [reply], carried: [after.carry[0].id] })).toMatchObject({ ok: true });
     expect(await tarsUpdate(sb, code, { replies: [reply] })).toMatchObject({ ok: true, changed: [] });
     expect(await tarsUpdate(sb, code, { state: 'queued' })).toMatchObject({ ok: false });

@@ -17,7 +17,7 @@ import type { HubEnv } from './db';
 import type { Viewer } from './auth';
 import { readV4, type PackSummary, type CampaignSummary } from '$lib/v4/read';
 import { contentsOf, type ContentRow } from '$lib/v4/contents';
-import { licenceIdOf, checkBuiltOn, flatBuiltOn, DEFAULT_LICENCE, LICENCE_IDS, type LicenceId, type ServedSource } from '$lib/v4/licence';
+import { licenceIdOf, licenceProblem, checkBuiltOn, flatBuiltOn, DEFAULT_LICENCE, LICENCE_IDS, type LicenceTerms, type ServedSource } from '$lib/v4/licence';
 import { pictureProblems, MAX_PICTURES } from '$lib/v4/picture';
 import { aboutOf } from '$lib/v4/packLabel';
 import { cleanHolds } from '$lib/v4/holds';
@@ -146,7 +146,7 @@ export async function stagePush(
     // The screen the store's card is drawn on (D-113): night, amber, mono or green; left out keeps the card's.
     screen: cleanScreen(input.listing.screen)
   };
-  let campaignLicence: LicenceId | null = null;
+  let campaignLicence: LicenceTerms | null = null;
   if (listingIn.licence) {
     campaignLicence = licenceIdOf(listingIn.licence);
     if (!campaignLicence || !(LICENCE_IDS as readonly string[]).includes(listingIn.licence)) {
@@ -183,7 +183,7 @@ export async function stagePush(
     let fingerprint: string | null = null;
     const holds = cleanHolds(x.f.holds);
     const sketch = item.kind === 'campaign' ? cleanSketch(x.f.sketch) : null;
-    let licenceId: LicenceId | null;
+    let licenceId: LicenceTerms | null;
     let listing: StagedFile['listing'];
     let contents: ContentRow[] = [];
 
@@ -195,7 +195,7 @@ export async function stagePush(
         if (!fingerprint) { out.problems.push(`its fingerprint is not this pack's ("${item.packId}@${item.version}#" and 64 hex digits)`); continue; }
       }
       licenceId = item.licenceId;
-      if (!licenceId) out.warnings.push(`its licence "${item.licence}" is not on the list, so it is treated as all rights reserved`);
+      if (!licenceId) out.warnings.push(`its licence "${item.licence}" is not understood (${licenceProblem(item.licence)}), so it is treated as all rights reserved`);
       if (first && campaignLicence && campaignLicence !== licenceId) {
         out.problems.push(`the pack itself says its licence is "${item.licence}"; a published file is never rewritten, so change the licence in the app and push again`);
         continue;
@@ -218,7 +218,7 @@ export async function stagePush(
     } else {
       // A campaign: its licence is the listing's when given (written into the file), else its own, else the default.
       licenceId = (first ? campaignLicence : null) ?? item.licenceId ?? DEFAULT_LICENCE;
-      if (item.licence && !item.licenceId && !(first && campaignLicence)) out.warnings.push(`its licence "${item.licence}" is not on the list, so it is treated as all rights reserved`);
+      if (item.licence && !item.licenceId && !(first && campaignLicence)) out.warnings.push(`its licence "${item.licence}" is not understood (${licenceProblem(item.licence)}), so it is treated as all rights reserved`);
       if (first && campaignLicence) {
         const doc = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
         doc.licence = campaignLicence;
