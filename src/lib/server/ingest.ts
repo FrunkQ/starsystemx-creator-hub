@@ -47,6 +47,7 @@ import type { HubEnv } from './db';
 import * as ledger from './ledger';
 import * as r2 from './r2';
 import { checkZipsAllowed, checkAssetCount, shouldFlag } from './gates';
+import { standingOf } from './standing';
 
 export type IngestResult =
   | { ok: false; code: string; message: string; detail?: unknown }
@@ -312,12 +313,12 @@ export async function ingest(
 
   // A trusted creator's bundle art is approved on arrival (D-78) - unless the upload itself was
   // flagged, in which case the flag wins: trust is about the person, the flag is about this upload.
-  const { data: uploader } = await sb.from('creators').select('trusted').eq('id', viewer.id).maybeSingle();
+  // A priority supporter is stage-2 trusted (D-119).
   await ledger.registerNovel(
     sb,
     novel.map((n) => ({ sha256: n.sha256, kind: n.kind, byte_size: n.bytes.length, mime: n.mime })),
     flagged,
-    !!(uploader as { trusted?: boolean } | null)?.trusted
+    (await standingOf(sb, viewer.id)).trusted
   );
 
   // ---- rows -------------------------------------------------------------------------------------

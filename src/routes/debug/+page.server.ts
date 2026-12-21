@@ -6,7 +6,8 @@ import { error, fail } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { loadGates } from '$lib/server/config';
 import { whoMaySend, myReports } from '$lib/server/feedback';
-import { sendPrivateFile, myFiles, deleteMyFile, fileAllowance, isTrusted } from '$lib/server/debugUploads';
+import { sendPrivateFile, myFiles, deleteMyFile, fileAllowance } from '$lib/server/debugUploads';
+import { standingOf } from '$lib/server/standing';
 import * as audit from '$lib/server/audit';
 
 export const load: PageServerLoad = async ({ platform, locals, url, setHeaders }) => {
@@ -16,14 +17,15 @@ export const load: PageServerLoad = async ({ platform, locals, url, setHeaders }
   if (!locals.viewer) return { signedIn: false as const };
   const sb = db(env);
   const gates = await loadGates(sb);
-  const trusted = await isTrusted(sb, locals.viewer.id);
+  const standing = await standingOf(sb, locals.viewer.id);
+  const trusted = standing.trusted;
   const reports = await myReports(sb, locals.viewer.id);
   return {
     signedIn: true as const,
     open: gates.debug_uploads_enabled,
     why: whoMaySend(locals.viewer)?.message ?? null,
     trusted,
-    allowance: fileAllowance(gates, trusted),
+    allowance: fileAllowance(gates, standing),
     retentionDays: gates.debug_retention_days,
     reports: reports.map((r) => ({ code: r.code, title: r.title })),
     chosen: url.searchParams.get('report') ?? '',

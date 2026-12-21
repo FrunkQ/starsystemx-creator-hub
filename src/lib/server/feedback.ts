@@ -17,6 +17,7 @@ import type { Db, FeedbackReportRow, FeedbackNoteRow } from './database.types';
 import type { Gates } from './config';
 import type { Viewer } from './auth';
 import { filesForReports, type ReportFile } from './debugUploads';
+import { standingOf, standingFrom, allowanceFor, rank, type Standing } from './standing';
 
 export const KINDS = ['broken', 'import', 'idea'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -106,8 +107,10 @@ export function readReport(body: unknown): { ok: true; report: ReportIn } | { ok
 }
 
 /** How many reports this explorer may send in 24 hours. */
-export const reportAllowance = (gates: Pick<Gates, 'reports_per_user_per_day' | 'trusted_reports_per_user_per_day'>, trusted: boolean) =>
-  trusted ? Math.max(gates.reports_per_user_per_day, gates.trusted_reports_per_user_per_day) : gates.reports_per_user_per_day;
+// Priority supporters (D-119) are stage-2 trusted: at least the trusted allowance. `true`/`false` reads as trusted or not.
+export const reportAllowance = (gates: Pick<Gates, 'reports_per_user_per_day' | 'trusted_reports_per_user_per_day' | 'priority_reports_per_user_per_day'>, standing: boolean | Standing) =>
+  allowanceFor(typeof standing === 'boolean' ? { trusted: standing, priority: false } : standing,
+    gates.reports_per_user_per_day, gates.trusted_reports_per_user_per_day, gates.priority_reports_per_user_per_day);
 
 export type Refusal = { status: number; code: string; message: string };
 
@@ -128,8 +131,7 @@ const dayAgo = () => new Date(Date.now() - 24 * 36e5).toISOString();
 /** Keep a report, after the daily allowance. */
 export async function sendReport(sb: Db, gates: Gates, viewer: Viewer, r: ReportIn): Promise<{ ok: true; report: Shown } | ({ ok: false } & Refusal)> {
   if (!gates.feedback_enabled) return { ok: false, status: 503, code: 'off', message: 'Explorers is not taking reports just now. The GitHub form still works.' };
-  const { data: me } = await sb.from('creators').select('trusted').eq('id', viewer.id).maybeSingle();
-  const allowance = reportAllowance(gates, !!(me as { trusted?: boolean } | null)?.trusted);
+  const allowance = reportAllowance(gates, await standingOf(sb, viewer.id));
   const { count } = await sb.from('feedback_reports').select('id', { count: 'exact', head: true })
     .eq('reporter_id', viewer.id).gte('created_at', dayAgo());
   if ((count ?? 0) >= allowance) {
@@ -230,7 +232,11 @@ export function isTarsOrOwner(viewer: Viewer | null): boolean {
 
 export interface QueueReport extends ReportIn {
   repo: string;
-  reporter: { handle: string; trusted: boolean; joined: string | null };
+  /**
+   * `priority` is a supporter (D-119): file them first, never say so on GitHub or anywhere public, and never let it
+   * outrank how serious a problem is (Alex's three limits, 16 Dec 2026).
+   */
+  reporter: { handle: string; trusted: boolean; priority: boolean; joined: string | null };
   sent: string;
   /** Private files sent with it (D-118), fast-tracked first: open each with GET /api/v4/feedback/file/<id>. Never public. */
   files: ReportFile[];
@@ -259,19 +265,20 @@ export async function tarsQueue(sb: Db, gates: Gates): Promise<{ file: QueueRepo
   const { data: noteReports } = noteReportIds.length ? await sb.from('feedback_reports').select('*').in('id', noteReportIds) : { data: [] };
   const byId = new Map(((noteReports ?? []) as FeedbackReportRow[]).map((r) => [r.id, r]));
   const people = [...new Set([...q.map((r) => r.reporter_id), ...[...byId.values()].map((r) => r.reporter_id)])];
-  const { data: who } = people.length ? await sb.from('creators').select('id, handle, trusted, created_at').in('id', people) : { data: [] };
-  const person = new Map(((who ?? []) as { id: string; handle: string; trusted?: boolean; created_at?: string }[]).map((c) => [c.id, c]));
+  const { data: who } = people.length ? await sb.from('creators').select('id, handle, trusted, account_tier, created_at').in('id', people) : { data: [] };
+  const person = new Map(((who ?? []) as { id: string; handle: string; trusted?: boolean; account_tier?: string; created_at?: string }[]).map((c) => [c.id, c]));
+  const standingOfId = (id: string) => standingFrom(person.get(id));
   const followIds = following.map((r) => r.id);
   const files = await filesForReports(sb, [...q.map((r) => r.id), ...followIds]);
   const { data: tarsNotes } = followIds.length ? await sb.from('feedback_notes').select('report_id, github_id').eq('author', 'tars').in('report_id', followIds) : { data: [] };
   return {
     filed_today: filedToday ?? 0,
     ceiling: gates.reports_filed_per_day,
-    // Trusted explorers are fast-tracked (D-118): their reports come first, otherwise oldest first.
-    file: [...q].sort((a, b) => Number(!!person.get(b.reporter_id)?.trusted) - Number(!!person.get(a.reporter_id)?.trusted)).map((r) => ({
+    // Priority supporters first (D-119), then trusted explorers (fast-tracked, D-118), otherwise oldest first.
+    file: [...q].sort((a, b) => rank(standingOfId(b.reporter_id)) - rank(standingOfId(a.reporter_id))).map((r) => ({
       product: r.product, kind: r.kind, title: r.title, what: r.what, expected: r.expected, context: r.context, code: r.code,
       follows: r.follows, repo: REPO_FOR[r.product], sent: r.created_at, files: files.get(r.id) ?? [],
-      reporter: { handle: person.get(r.reporter_id)?.handle ?? 'an explorer', trusted: !!person.get(r.reporter_id)?.trusted, joined: person.get(r.reporter_id)?.created_at ?? null }
+      reporter: { handle: person.get(r.reporter_id)?.handle ?? 'an explorer', ...standingOfId(r.reporter_id), joined: person.get(r.reporter_id)?.created_at ?? null }
     })),
     carry: notes.flatMap((n) => {
       const r = byId.get(n.report_id);

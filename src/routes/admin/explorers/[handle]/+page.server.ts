@@ -1,6 +1,7 @@
 import type { PageServerLoad, Actions } from './$types';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
+import * as entitlements from '$lib/server/entitlements';
 import type { Db } from '$lib/server/database.types';
 import type { CreatorState, CreatorRole } from '$lib/server/database.types';
 import { loadGates } from '$lib/server/config';
@@ -149,6 +150,33 @@ export const actions: Actions = {
         ? 'Trusted. Their pictures go out on arrival and still appear in the review queue.'
         : 'No longer trusted. Their next upload waits for review like anybody else.'
     };
+  },
+
+  /**
+   * PRIORITY, or not (D-119): the Pro tier granted or withdrawn by hand, as a 'manual' entitlement. THE OWNER'S to
+   * give: it is the supporter tier money buys, so a moderator handing it out would be handing out the paid thing.
+   * Unticking withdraws only the owner's own grant: a live Patreon pledge keeps them priority until it lapses
+   * (entitlements.revokeFromSource never touches another source).
+   */
+  priority: async ({ request, platform, locals, params }) => {
+    const { sb, me } = await ownerOnly(platform, locals);
+    const person = await personByHandle(sb, params.handle);
+    const form = await request.formData();
+    const on = form.get('priority') === 'on';
+    try {
+      if (on) await entitlements.grant(sb, { creatorId: person.id, source: 'manual', tier: 'pro', note: noteOf(form) ?? 'priority supporter', grantedBy: me.id });
+      else await entitlements.revokeFromSource(sb, person.id, 'manual', undefined, me.id);
+      const now = await entitlements.effectiveTier(sb, person.id);
+      return {
+        done: on
+          ? 'Priority. They count as trusted, get the priority limits, and come first for Tars. Nobody else is told.'
+          : now === 'pro'
+            ? 'Your grant is withdrawn, but they are still priority through another source (a Patreon pledge, say) until it lapses.'
+            : 'No longer priority.'
+      };
+    } catch (e) {
+      return fail(500, { message: (e as Error).message });
+    }
   },
 
   /**

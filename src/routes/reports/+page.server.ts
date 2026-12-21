@@ -5,6 +5,7 @@ import type { PageServerLoad, Actions } from './$types';
 import { error, fail } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { loadGates } from '$lib/server/config';
+import { standingOf } from '$lib/server/standing';
 import { readReport, sendReport, myReports, addNote, whoMaySend, reportAllowance, KIND_WORDS, PRODUCT_WORDS } from '$lib/server/feedback';
 
 export const load: PageServerLoad = async ({ platform, locals }) => {
@@ -13,13 +14,12 @@ export const load: PageServerLoad = async ({ platform, locals }) => {
   if (!locals.viewer) return { signedIn: false as const, reports: [], kinds: KIND_WORDS, products: PRODUCT_WORDS, allowance: 0, open: false, why: null };
   const sb = db(env);
   const gates = await loadGates(sb);
-  const { data: me } = await sb.from('creators').select('trusted').eq('id', locals.viewer.id).maybeSingle();
   return {
     signedIn: true as const,
     reports: await myReports(sb, locals.viewer.id),
     kinds: KIND_WORDS,
     products: PRODUCT_WORDS,
-    allowance: reportAllowance(gates, !!(me as { trusted?: boolean } | null)?.trusted),
+    allowance: reportAllowance(gates, await standingOf(sb, locals.viewer.id)),
     open: gates.feedback_enabled,
     why: whoMaySend(locals.viewer)?.message ?? null
   };

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.85.0 - 2026-12-21
+
+**Priority supporters.** Explorers has a second stage of trust. A priority supporter has everything a trusted
+explorer has: pictures approved on arrival, a roomier upload allowance, and private files that are fast-tracked. They
+can also send 20 reports and 20 private files a day, and come first when Tars picks up new reports. Priority is the
+supporter (Pro) tier. A Patreon pledge will set it once the Patreon link is switched on, and the owner can set it by
+hand from an explorer's admin page now. It stays private, and it never puts a small problem ahead of a serious one.
+Needs database change 0056.
+
 ## 0.84.0 - 2026-12-21
 
 **Send a file privately, signed in.** The one-shot links Alex sends for a broken save still work for anybody, as

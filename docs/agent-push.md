@@ -69,6 +69,9 @@ The same key lets Tars file reports explorers send through the hub (from SSE4 or
 - Each `file` and `follow` entry carries `files: [{ id, name, size, at, note, fast_tracked }]`, the private files
   the explorer sent with that report (D-118), fast-tracked first. `GET /api/v4/feedback/file/<id>` opens one, only
   a file on a report. They are for diagnosis: never post one, or anything quoted from it, on GitHub.
+- Each `file` entry's `reporter` carries `trusted` and `priority` (a supporter, D-119). The queue already lists
+  priority first, then trusted. Never say on GitHub that someone is a supporter, and never let it outrank how serious
+  a problem is.
 
 SSE4's `scripts/feedback/explorers.mjs sync` does all of it each first-pass run. The key still cannot send a report
 for its sponsor, read anyone's list, or change anything published.
