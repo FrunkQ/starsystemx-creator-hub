@@ -25,13 +25,13 @@ import { cleanScreen, cleanLook } from '$lib/v4/screens';
 import { cleanSketch, sketchNodes, sketchCounts } from '$lib/v4/sketch';
 import { renderCover, DEFAULT_COVER_OPTIONS } from '$lib/cover/generate';
 import { NO_TABLE } from './v4';
+import { standingOf } from './standing';
 
 export type PictureState = 'shown' | 'waiting';
 
-/** Whether this maker's pictures show at once (D-78 trust). */
+/** Whether this maker's pictures show at once (D-78 trust; a priority supporter is stage-2 trusted, D-119). */
 export async function isTrusted(sb: Db, creatorId: string): Promise<boolean> {
-  const { data } = await sb.from('creators').select('trusted').eq('id', creatorId).maybeSingle();
-  return !!(data as { trusted?: boolean } | null)?.trusted;
+  return (await standingOf(sb, creatorId)).trusted;
 }
 
 /** Store a checked picture's bytes under their hash (once), in the assets bucket the review page reads. */

@@ -12,7 +12,7 @@
   {#if p.display_name}<span class="muted">· {p.display_name}</span>{/if}
   {#if p.role !== 'user'}<span class="role" class:mod={p.role === 'moderator'}>{p.role}</span>{/if}
   {#if p.role === 'moderator'}<span class="tag mod">moderator</span>{/if}
-  {#if p.account_tier === 'pro'}<span class="tag">Pro</span>{/if}
+  {#if p.account_tier === 'pro'}<span class="tag">Pro · priority</span>{/if}
 </h1>
 <p class="by">
   Joined {p.created_at.slice(0, 10)} ·
@@ -223,6 +223,24 @@
     <button class="primary" type="submit" disabled={data.self}>Save</button>
     {#if data.self}<span class="muted"> Not on yourself.</span>{/if}
   </form>
+
+  {#if data.owner}
+    <!-- PRIORITY (D-119). The owner's to give: it is the Pro tier a Patreon pledge buys, granted here by hand. -->
+    <form class="panel" method="POST" action="?/priority">
+      <h2>Priority supporter</h2>
+      <p class="muted">
+        Stage 2 of trust: everything trusted gives, plus more reports and private files a day, and first in Tars's
+        queue. It is the Pro tier, so a Patreon pledge sets it too once Patreon is on. It stays private: no public page
+        shows it and Tars never says it on GitHub, and it never outranks how serious a problem is.
+      </p>
+      <label class="check">
+        <input type="checkbox" name="priority" checked={p.account_tier === 'pro'} />
+        Priority supporter
+      </label>
+      <label>Note (optional) <input name="note" maxlength="500" placeholder="Why, e.g. Patreon before the link is on" /></label>
+      <button class="primary" type="submit">Save</button>
+    </form>
+  {/if}
 
   <form class="panel danger-zone" method="POST" action="?/delete">
     <h2>Delete this account</h2>

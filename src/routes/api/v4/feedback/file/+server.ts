@@ -13,7 +13,8 @@ import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { loadGates } from '$lib/server/config';
 import { whoMaySend } from '$lib/server/feedback';
-import { sendPrivateFile, myFiles, fileAllowance, isTrusted } from '$lib/server/debugUploads';
+import { sendPrivateFile, myFiles, fileAllowance } from '$lib/server/debugUploads';
+import { standingOf } from '$lib/server/standing';
 
 const noStore = { 'cache-control': 'no-store' };
 
@@ -25,7 +26,7 @@ export const POST: RequestHandler = async ({ request, platform, locals, url }) =
   const sb = db(env);
   const gates = await loadGates(sb);
   // Refuse an oversized file before reading it, when the client says how big it is.
-  const { maxBytes } = fileAllowance(gates, await isTrusted(sb, locals.viewer!.id));
+  const { maxBytes } = fileAllowance(gates, await standingOf(sb, locals.viewer!.id));
   if (Number(request.headers.get('content-length') ?? 0) > maxBytes) {
     return json({ ok: false, code: 'too-big', message: `That file is larger than the ${Math.round(maxBytes / 1048576)} MB you may send.` }, { status: 413, headers: noStore });
   }

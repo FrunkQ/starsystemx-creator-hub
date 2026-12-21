@@ -124,6 +124,13 @@ describe('the loop', () => {
     expect(q.file).toHaveLength(7);
     // Trusted explorers are fast-tracked (D-118): bob's four come first, then ann's, each oldest first.
     expect(q.file.map((r) => r.reporter.handle)).toEqual(['bob', 'bob', 'bob', 'bob', 'ann', 'ann', 'ann']);
+    // A priority supporter (Pro, D-119) goes ahead of trusted ones, and counts as trusted.
+    t.creators.push({ id: 'u-cy', handle: 'cy', trusted: false, account_tier: 'pro', created_at: '2026-01-01T00:00:00Z' });
+    expect((await sendReport(sb, gates, { id: 'u-cy', handle: 'cy', role: 'user', state: 'active' }, one('cy 0'))).ok).toBe(true);
+    const q2 = await tarsQueue(sb, gates);
+    expect(q2.file[0].reporter).toMatchObject({ handle: 'cy', trusted: true, priority: true });
+    expect(q2.file[1].reporter).toMatchObject({ handle: 'bob', trusted: true, priority: false });
+    t.feedback_reports.splice(t.feedback_reports.findIndex((r) => r.reporter_id === 'u-cy'), 1);
     expect(q.file[4]).toMatchObject({ repo: 'FrunkQ/star-system-explorer', reporter: { handle: 'ann', trusted: false }, files: [] });
     expect((await tarsQueue(sb, { ...gates, reports_filed_per_day: 0 })).file).toHaveLength(0);
 

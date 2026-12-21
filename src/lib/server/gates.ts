@@ -6,6 +6,7 @@
 import type { Db } from './database.types';
 import type { Gates } from './config';
 import type { Viewer } from './auth';
+import { standingOf } from './standing';
 
 export interface GateRefusal { code: string; message: string }
 
@@ -47,9 +48,9 @@ export async function checkPreflight(
     //
     // Read from the row rather than passed in, so every caller of this function gets it right by
     // default. It is one indexed lookup on a path that is already several.
-    const { data: me } = await sb.from('creators').select('trusted').eq('id', viewer.id).maybeSingle();
-    const trusted = !!(me as { trusted?: boolean } | null)?.trusted;
-    const allowance = trusted
+    // A priority supporter is stage-2 trusted (D-119), so gets at least the trusted allowance.
+    const standing = await standingOf(sb, viewer.id);
+    const allowance = standing.trusted
       ? Math.max(gates.uploads_per_user_per_day, gates.trusted_uploads_per_user_per_day)
       : gates.uploads_per_user_per_day;
 

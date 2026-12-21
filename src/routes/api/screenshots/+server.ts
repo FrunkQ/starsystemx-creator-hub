@@ -18,6 +18,7 @@ import { sha256Hex } from '$lib/bundle/hash';
 import { ALLOWED_IMAGE_EXT, MIME_BY_EXT, extOf } from '$lib/bundle/contract';
 import * as ledger from '$lib/server/ledger';
 import * as r2 from '$lib/server/r2';
+import { standingOf } from '$lib/server/standing';
 
 export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const env = platform?.env;
@@ -90,12 +91,11 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   // A TRUSTED CREATOR'S PICTURE IS USABLE AT ONCE (D-78), and still appears in the queue marked as
   // pre-approved. This is the case the owner asked for by name: adding a screenshot and having it
   // greyed out until somebody looks is what makes a working session stop and start.
-  const { data: me } = await sb.from('creators').select('trusted').eq('id', viewer!.id).maybeSingle();
   await ledger.registerNovel(
     sb,
     known.has(sha256) ? [] : [{ sha256, kind: 'image', byte_size: bytes.length, mime }],
     false,
-    !!(me as { trusted?: boolean } | null)?.trusted
+    (await standingOf(sb, viewer!.id)).trusted // priority is stage-2 trusted (D-119)
   );
 
   const { error: e } = await sb.from('system_screenshots').upsert({

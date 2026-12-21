@@ -3157,3 +3157,22 @@ opens one with his agent key, GET /api/v4/feedback/file/<id>, only for a file on
 and files on no report stay admin only. Until 0055 runs, sending refuses with "not taking files from accounts yet"
 and stores nothing, and every list reads empty.
 
+### D-119. Priority supporters are stage-2 trusted, and priority is the Pro tier (21 Dec 2026)
+
+Alex, 21 Dec: "we probbaly need to add the concept of a priority user to exploreres - if i get a petron and the sign up
+they can get that a a stage 2 trusted". Explorers already had one supporter tier, Pro (0005: entitlements, kept on
+`creators.account_tier` by trigger), which a verified Patreon pledge grants (integrations/patreon.ts, off until Alex
+switches it on). A second flag would be two answers to one question, so priority IS Pro: `server/standing.ts`
+`standingOf` reads `{ trusted, priority }`, where priority means Pro and trusted means the moderator's tick or priority.
+Every place trust counted now reads standing (upload allowance in gates.ts, bundle art and screenshots approved on
+arrival in ingest.ts and the screenshots route, pictures.ts for pushes, reports and private files), so a supporter gets
+all of D-78 and D-118 with no tick. On top: config rows (0056) `priority_reports_per_user_per_day` 20 and
+`priority_debug_files_per_user_per_day` 20 (the file size stays the trusted 100 MB, a Workers request ceiling); each
+stage gets at least the stage below (`allowanceFor`), so a mis-set row never demotes. Tars's queue orders priority,
+then trusted, then the rest, and names `priority` on the reporter. The owner (not a moderator: it is the paid tier)
+sets it by hand with the Priority supporter box on /admin/explorers/<handle>, a 'manual' entitlement; unticking
+withdraws only that grant, so a live pledge still holds. Alex's three limits from the feedback design (16 Dec) stand:
+seriousness beats tier (standing orders the queue and breaks ties, never outranks how bad a problem is), no fix is
+promised for money, and supporter status is private (shown only on their own account page and to staff; Tars never
+says it on GitHub).
+

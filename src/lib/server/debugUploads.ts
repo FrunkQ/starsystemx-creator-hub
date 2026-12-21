@@ -8,6 +8,7 @@ import { sha256Hex } from '$lib/bundle/hash';
 import { savedFileName } from '$lib/bundle/contract';
 import type { HubEnv } from './db';
 import type { Gates } from './config';
+import { standingOf, allowanceFor, type Standing } from './standing';
 import * as r2 from './r2';
 
 const enc = new TextEncoder();
@@ -157,14 +158,20 @@ export async function pushMapToDebug(
 // marked `on_trust` so they come first for Tars and are marked on the admin page. Limits are config rows (0055).
 // ============================================================================================
 
-/** How many private files a day, and how big, for this explorer. */
+/**
+ * How many private files a day, and how big, for this explorer: ordinary, trusted, or priority (stage-2 trusted, D-119).
+ * `true`/`false` is read as trusted or not.
+ */
 export function fileAllowance(
-  gates: Pick<Gates, 'debug_files_per_user_per_day' | 'trusted_debug_files_per_user_per_day' | 'debug_user_max_bytes' | 'trusted_debug_user_max_bytes'>,
-  trusted: boolean
+  gates: Pick<Gates, 'debug_files_per_user_per_day' | 'trusted_debug_files_per_user_per_day' | 'priority_debug_files_per_user_per_day' | 'debug_user_max_bytes' | 'trusted_debug_user_max_bytes'>,
+  standing: boolean | Standing
 ): { perDay: number; maxBytes: number } {
-  return trusted
-    ? { perDay: Math.max(gates.debug_files_per_user_per_day, gates.trusted_debug_files_per_user_per_day), maxBytes: Math.max(gates.debug_user_max_bytes, gates.trusted_debug_user_max_bytes) }
-    : { perDay: gates.debug_files_per_user_per_day, maxBytes: gates.debug_user_max_bytes };
+  const s: Standing = typeof standing === 'boolean' ? { trusted: standing, priority: false } : standing;
+  return {
+    perDay: allowanceFor(s, gates.debug_files_per_user_per_day, gates.trusted_debug_files_per_user_per_day, gates.priority_debug_files_per_user_per_day),
+    // 100 MB is a Workers request ceiling, so priority shares the trusted size rather than a bigger one.
+    maxBytes: s.trusted ? Math.max(gates.debug_user_max_bytes, gates.trusted_debug_user_max_bytes) : gates.debug_user_max_bytes
+  };
 }
 
 export type FileRefusal = { status: number; code: string; message: string };
@@ -174,10 +181,9 @@ export interface MyFile { id: string; name: string; size: number; sent: string; 
 
 const dayAgo = () => new Date(Date.now() - 24 * 36e5).toISOString();
 
-/** Whether this explorer is trusted (fast-tracked). */
+/** Whether this explorer is trusted (fast-tracked); a priority supporter is stage-2 trusted (D-119). */
 export async function isTrusted(sb: Db, viewerId: string): Promise<boolean> {
-  const { data } = await sb.from('creators').select('trusted').eq('id', viewerId).maybeSingle();
-  return !!(data as { trusted?: boolean } | null)?.trusted;
+  return (await standingOf(sb, viewerId)).trusted;
 }
 
 /**
@@ -189,8 +195,9 @@ export async function sendPrivateFile(
   input: { filename: string; note: string; bytes: Uint8Array; code?: string | null }
 ): Promise<{ ok: true; file: MyFile } | ({ ok: false } & FileRefusal)> {
   if (!gates.debug_uploads_enabled) return { ok: false, status: 503, code: 'off', message: 'Explorers is not taking files just now.' };
-  const trusted = await isTrusted(sb, viewer.id);
-  const allow = fileAllowance(gates, trusted);
+  const standing = await standingOf(sb, viewer.id);
+  const trusted = standing.trusted;
+  const allow = fileAllowance(gates, standing);
   if (!input.bytes.length) return { ok: false, status: 400, code: 'empty', message: 'That file is empty.' };
   if (input.bytes.length > allow.maxBytes) {
     return { ok: false, status: 413, code: 'too-big', message: `That file is larger than the ${Math.round(allow.maxBytes / 1048576)} MB you may send.` };

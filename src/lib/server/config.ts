@@ -138,6 +138,8 @@ export interface Gates {
   reports_per_user_per_day: number;
   trusted_reports_per_user_per_day: number;
   report_notes_per_user_per_day: number;
+  /** Reports a priority supporter (Pro, D-119) may send in 24 hours (0056). */
+  priority_reports_per_user_per_day: number;
   /** Reports Tars files on GitHub in 24 hours from everyone together; past it they queue. */
   reports_filed_per_day: number;
 
@@ -145,6 +147,8 @@ export interface Gates {
   // fast-tracked: more a day and bigger files.
   debug_files_per_user_per_day: number;
   trusted_debug_files_per_user_per_day: number;
+  /** Private files a priority supporter (Pro, D-119) may send in 24 hours (0056). */
+  priority_debug_files_per_user_per_day: number;
   debug_user_max_bytes: number;
   trusted_debug_user_max_bytes: number;
 }
@@ -234,10 +238,12 @@ export const GATE_FALLBACKS: Gates = {
   reports_per_user_per_day: 3,
   trusted_reports_per_user_per_day: 10,
   report_notes_per_user_per_day: 20,
+  priority_reports_per_user_per_day: 20,
   reports_filed_per_day: 100,
 
   debug_files_per_user_per_day: 3,
   trusted_debug_files_per_user_per_day: 10,
+  priority_debug_files_per_user_per_day: 20,
   debug_user_max_bytes: 25 * 1024 * 1024,
   trusted_debug_user_max_bytes: 100 * 1024 * 1024
 };
