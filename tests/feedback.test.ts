@@ -122,7 +122,9 @@ describe('the loop', () => {
 
     const q = await tarsQueue(sb, gates);
     expect(q.file).toHaveLength(7);
-    expect(q.file[0]).toMatchObject({ repo: 'FrunkQ/star-system-explorer', reporter: { handle: 'ann', trusted: false } });
+    // Trusted explorers are fast-tracked (D-118): bob's four come first, then ann's, each oldest first.
+    expect(q.file.map((r) => r.reporter.handle)).toEqual(['bob', 'bob', 'bob', 'bob', 'ann', 'ann', 'ann']);
+    expect(q.file[4]).toMatchObject({ repo: 'FrunkQ/star-system-explorer', reporter: { handle: 'ann', trusted: false }, files: [] });
     expect((await tarsQueue(sb, { ...gates, reports_filed_per_day: 0 })).file).toHaveLength(0);
 
     // An answer before filing waits; someone else's report is "not found".

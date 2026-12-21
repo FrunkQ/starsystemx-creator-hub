@@ -52,7 +52,8 @@
       </label>
       <p class="muted small">
         Reports are public on GitHub, under your Explorers handle: leave out anything you would not share. Up to
-        {data.allowance} a day.
+        {data.allowance} a day. A save or file that shows the problem can go <a href="/debug">privately</a>
+        afterwards: only Alex and Tars can open it.
       </p>
       <button class="primary" type="submit">Send</button>
     </form>
@@ -75,7 +76,11 @@
           <p class="body">{n.body}</p>
         </div>
       {/each}
+      {#if r.files.length}
+        <p class="small muted">Sent privately with it: {r.files.map((f) => f.name).join(', ')}</p>
+      {/if}
       {#if !data.why}
+        <p class="small"><a href="/debug?report={r.code}">Send a file privately for this report</a></p>
         <form method="POST" action="?/answer">
           <input type="hidden" name="code" value={r.code} />
           <textarea name="body" rows="2" maxlength="3000" placeholder={r.state === 'fixed-in-beta' || r.state === 'released' ? 'Still broken? Say what you still see.' : 'Answer Tars, or add more'}></textarea>

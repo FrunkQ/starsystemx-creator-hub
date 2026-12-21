@@ -75,11 +75,15 @@
     <p class="muted">Nothing yet.</p>
   {:else}
     <table>
-      <thead><tr><th>File</th><th>Size</th><th>Age</th><th>What they said</th><th></th></tr></thead>
+      <thead><tr><th>File</th><th>From</th><th>Size</th><th>Age</th><th>What they said</th><th></th></tr></thead>
       <tbody>
         {#each data.uploads as u (u.id)}
           <tr class:stale={ageDays(u.uploaded_at) > data.retentionDays}>
             <td><a href="/admin/debug/{u.id}/inspect">{u.filename}</a> <a class="dl" href="/admin/debug/{u.id}" data-sveltekit-reload title="Download the raw file">download</a></td>
+            <td class="from">
+              {u.from}{#if u.fastTracked} <span class="trust" title="A trusted explorer: fast-tracked">trusted</span>{/if}
+              {#if u.report}<br />{#if u.report.url}<a href={u.report.url} rel="noopener">{u.report.code}</a>{:else}{u.report.code}{/if}{/if}
+            </td>
             <td>{formatBytes(u.byte_size)}</td>
             <td>{ageDays(u.uploaded_at)}d</td>
             <td class="note">{u.user_note ?? ''}</td>
@@ -143,6 +147,8 @@
   .v4-note { color: var(--ink-dim); font-size: 0.9rem; margin: 0 0 14px; max-width: 72ch; }
   h1 { margin: 0 0 6px; }
   h2 { margin: 0 0 10px; font-size: 1.05rem; }
+  .from { font-size: 0.9rem; color: var(--ink-dim); }
+  .trust { font-size: 0.75rem; padding: 0 5px; border: 1px solid var(--edge); border-radius: 8px; color: var(--ink); }
   .lede, .muted { color: var(--ink-dim); max-width: 68ch; }
   .lede { margin: 0 0 18px; }
   .muted { margin: 0 0 12px; }

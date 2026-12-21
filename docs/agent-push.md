@@ -66,6 +66,9 @@ The same key lets Tars file reports explorers send through the hub (from SSE4 or
   the explorers' answers to carry to their issues, and filed reports still moving.
 - `POST /api/v4/feedback/<code>/tars` with `{ repo, number }` once filed, then `{ state, bin, replies: [{ id, body,
   at }], carried: [note ids] }` as things move. Replies are kept once by GitHub comment id.
+- Each `file` and `follow` entry carries `files: [{ id, name, size, at, note, fast_tracked }]`, the private files
+  the explorer sent with that report (D-118), fast-tracked first. `GET /api/v4/feedback/file/<id>` opens one, only
+  a file on a report. They are for diagnosis: never post one, or anything quoted from it, on GitHub.
 
 SSE4's `scripts/feedback/explorers.mjs sync` does all of it each first-pass run. The key still cannot send a report
 for its sponsor, read anyone's list, or change anything published.

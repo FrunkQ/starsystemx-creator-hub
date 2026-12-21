@@ -3135,3 +3135,25 @@ non-commercial if any part is, and a copy must carry each share-alike part); OR 
 campaign's chosen licence on a push stays one from the shared list. Pages and the API read the file's own licence
 when no `licence_id` was kept, so versions already published (null `licence_id`) show their real terms with no
 database change and nothing republished.
+
+### D-118. Private files from signed-in explorers, in the debug store (21 Dec 2026)
+
+Alex, 21 Dec: "i have aplace i can givce folks a url to anopnlymouysly upload files for me - just "tweak" that system -
+still allow abnaymlus by invite (like now) but have it availbale to logged in users - "trusted users" is a role on teh
+site too... so we can fast track those". SSE4's feedback design had planned a new private store for saves attached to
+reports; this reuses the debug store (0013, D-35, D-81) instead. The one-shot link is unchanged. A signed-in, active
+explorer (the same rule as sending a report, `whoMaySend`; never an agent key) may send a file without a link: from
+/debug (Send a file privately, linked from Your reports) or from SSE4 with its device key, POST
+/api/v4/feedback/file?name=&code=&note= with the raw bytes as application/octet-stream (a cross-origin multipart POST
+would be refused by SvelteKit's form-origin check). It may name one of their own reports by code; someone else's code
+is "not found". Migration 0055 adds `uploader_id` (cascades with the account; deleting an account deletes the bytes
+too), `report_id` and `on_trust` to debug_uploads, and four config rows: 3 files a day of 25 MB, 10 of 100 MB when
+trusted. FAST TRACK means: the trusted limits, `on_trust` marked on the admin page, a trusted explorer's files first
+in each report's list, and their reports first in Tars's queue to file. The store's promises hold: bytes never parsed
+or published, kept debug_retention_days, never rendered on download (`downloadHeaders`). The sender sees names, sizes
+and dates of their own files (GET /api/v4/feedback/file, and on each report in My reports) and may delete them; they
+cannot download them back. Tars sees each report's files in the queue (`files` on `file` and `follow` entries) and
+opens one with his agent key, GET /api/v4/feedback/file/<id>, only for a file on a report; link uploads, admin pushes
+and files on no report stay admin only. Until 0055 runs, sending refuses with "not taking files from accounts yet"
+and stores nothing, and every list reads empty.
+
