@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.84.0 - 2026-12-21
+
+**Send a file privately, signed in.** The one-shot links Alex sends for a broken save still work for anybody, as
+before. Signed-in explorers can now also send a save or any file that shows a problem without waiting for a link,
+from the new Send a file privately page or straight from inside SSE4's problem report, and tie it to one of their
+reports. Only Alex and Tars, the support AI, can open it; it is never published, and it is deleted after 30 days.
+You can see what you sent and delete it yourself. Up to 3 files a day of 25 MB each; trusted explorers are
+fast-tracked, with 10 a day of up to 100 MB, and their files and reports come first. Needs database change 0055.
+
 ## 0.83.0 - 2026-12-19
 
 **Packs with mixed licences show their real terms.** A pack can carry more than one licence, such as its data under

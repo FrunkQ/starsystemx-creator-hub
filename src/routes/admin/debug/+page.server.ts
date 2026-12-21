@@ -7,6 +7,11 @@ import { tolerantSelect } from '$lib/server/tolerant';
 import { createInvite } from '$lib/server/debugUploads';
 import * as audit from '$lib/server/audit';
 
+type UploadRow = {
+  id: string; filename: string; byte_size: number; user_note: string | null; uploaded_at: string; invite_id: string | null;
+  uploader_id?: string | null; report_id?: string | null; on_trust?: boolean;
+};
+
 /** What the Links table shows. `token` is absent until 0038 runs (D-74). */
 type InviteRow = {
   id: string;
@@ -34,9 +39,23 @@ export const load: PageServerLoad = async ({ platform, locals, url }) => {
       (cols) => sb.from('debug_invites').select(cols)
         .order('created_at', { ascending: false }).limit(20)
     ),
-    sb.from('debug_uploads').select('id, filename, byte_size, user_note, uploaded_at, invite_id')
-      .order('uploaded_at', { ascending: false }).limit(50)
+    // Who sent it, on which report, and whether they are trusted (0055, D-118). TOLERANT for the same reason.
+    tolerantSelect<UploadRow[]>(
+      ['id', 'filename', 'byte_size', 'user_note', 'uploaded_at', 'invite_id', 'uploader_id', 'report_id', 'on_trust'],
+      ['uploader_id', 'report_id', 'on_trust'],
+      (cols) => sb.from('debug_uploads').select(cols).order('uploaded_at', { ascending: false }).limit(50)
+    )
   ]);
+
+  const rows = uploads ?? [];
+  const people = [...new Set(rows.flatMap((u) => (u.uploader_id ? [u.uploader_id] : [])))];
+  const reports = [...new Set(rows.flatMap((u) => (u.report_id ? [u.report_id] : [])))];
+  const [{ data: who }, { data: reps }] = await Promise.all([
+    people.length ? sb.from('creators').select('id, handle').in('id', people) : Promise.resolve({ data: [] }),
+    reports.length ? sb.from('feedback_reports').select('id, code, repo, issue_number').in('id', reports) : Promise.resolve({ data: [] })
+  ]);
+  const handleOf = new Map(((who ?? []) as { id: string; handle: string }[]).map((c) => [c.id, c.handle]));
+  const reportOf = new Map(((reps ?? []) as { id: string; code: string; repo: string | null; issue_number: number | null }[]).map((r) => [r.id, r]));
 
   return {
     invites: invites ?? [],
@@ -44,7 +63,16 @@ export const load: PageServerLoad = async ({ platform, locals, url }) => {
     canRecopy: !dropped.includes('token'),
     /** The address links are built from, so the page never has to guess at its own hostname. */
     siteUrl: (await loadSite(sb, url)).url,
-    uploads: uploads ?? [],
+    uploads: rows.map((u) => {
+      const r = u.report_id ? reportOf.get(u.report_id) : undefined;
+      return {
+        ...u,
+        // Where it came from: a link, an admin's push from a map, or a signed-in explorer (D-118).
+        from: u.uploader_id ? '@' + (handleOf.get(u.uploader_id) ?? 'a former explorer') : u.invite_id ? 'a link' : 'pushed from a map',
+        report: r ? { code: r.code, url: r.repo && r.issue_number ? `https://github.com/${r.repo}/issues/${r.issue_number}` : null } : null,
+        fastTracked: !!u.on_trust
+      };
+    }),
     retentionDays: gates.debug_retention_days
   };
 };

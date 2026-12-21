@@ -16,6 +16,7 @@
 import type { Db, FeedbackReportRow, FeedbackNoteRow } from './database.types';
 import type { Gates } from './config';
 import type { Viewer } from './auth';
+import { filesForReports, type ReportFile } from './debugUploads';
 
 export const KINDS = ['broken', 'import', 'idea'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -168,18 +169,21 @@ export interface Shown {
   url: string | null;
   follows: number | null;
   notes: { from: 'you' | 'tars'; body: string; at: string; carried: boolean }[];
+  /** Private files sent with it (D-118): only Alex and Tars can open them, so the sender sees names, not links. */
+  files: { name: string; size: number; at: string }[];
 }
 
 export const issueUrl = (repo: string | null, n: number | null) => (repo && n ? `https://github.com/${repo}/issues/${n}` : null);
 const asState = (s: string): State => ((STATES as readonly string[]).includes(s) ? (s as State) : 'received');
 
-export function shown(r: FeedbackReportRow, notes: FeedbackNoteRow[]): Shown {
+export function shown(r: FeedbackReportRow, notes: FeedbackNoteRow[], files: ReportFile[] = []): Shown {
   const state = asState(r.state);
   return {
     code: r.code, product: r.product, kind: r.kind, title: r.title, state, stateWords: STATE_WORDS[state], bin: r.bin,
     sent: r.created_at, updated: r.updated_at, number: r.issue_number, url: issueUrl(r.repo, r.issue_number), follows: r.follows,
     notes: notes.filter((n) => n.report_id === r.id).sort((a, b) => a.created_at.localeCompare(b.created_at))
-      .map((n) => ({ from: n.author === 'tars' ? 'tars' : 'you', body: n.body, at: n.created_at, carried: n.author === 'tars' || !!n.carried_at }))
+      .map((n) => ({ from: n.author === 'tars' ? 'tars' : 'you', body: n.body, at: n.created_at, carried: n.author === 'tars' || !!n.carried_at })),
+    files: files.map((f) => ({ name: f.name, size: f.size, at: f.at }))
   };
 }
 
@@ -190,7 +194,8 @@ export async function myReports(sb: Db, viewerId: string, limit = 50): Promise<S
   const reports = (rows ?? []) as FeedbackReportRow[];
   if (!reports.length) return [];
   const { data: notes } = await sb.from('feedback_notes').select('*').in('report_id', reports.map((r) => r.id));
-  return reports.map((r) => shown(r, (notes ?? []) as FeedbackNoteRow[]));
+  const files = await filesForReports(sb, reports.map((r) => r.id));
+  return reports.map((r) => shown(r, (notes ?? []) as FeedbackNoteRow[], files.get(r.id) ?? []));
 }
 
 /** An answer from the explorer under one of their own reports; Tars carries it to GitHub on his next run. */
@@ -227,8 +232,10 @@ export interface QueueReport extends ReportIn {
   repo: string;
   reporter: { handle: string; trusted: boolean; joined: string | null };
   sent: string;
+  /** Private files sent with it (D-118), fast-tracked first: open each with GET /api/v4/feedback/file/<id>. Never public. */
+  files: ReportFile[];
 }
-export interface QueueFollow { code: string; repo: string; number: number; state: State; bin: string | null; tars_ids: number[] }
+export interface QueueFollow { code: string; repo: string; number: number; state: State; bin: string | null; tars_ids: number[]; files: ReportFile[] }
 export interface QueueNote { id: string; code: string; repo: string; number: number; handle: string; body: string; at: string }
 
 /**
@@ -255,13 +262,15 @@ export async function tarsQueue(sb: Db, gates: Gates): Promise<{ file: QueueRepo
   const { data: who } = people.length ? await sb.from('creators').select('id, handle, trusted, created_at').in('id', people) : { data: [] };
   const person = new Map(((who ?? []) as { id: string; handle: string; trusted?: boolean; created_at?: string }[]).map((c) => [c.id, c]));
   const followIds = following.map((r) => r.id);
+  const files = await filesForReports(sb, [...q.map((r) => r.id), ...followIds]);
   const { data: tarsNotes } = followIds.length ? await sb.from('feedback_notes').select('report_id, github_id').eq('author', 'tars').in('report_id', followIds) : { data: [] };
   return {
     filed_today: filedToday ?? 0,
     ceiling: gates.reports_filed_per_day,
-    file: q.map((r) => ({
+    // Trusted explorers are fast-tracked (D-118): their reports come first, otherwise oldest first.
+    file: [...q].sort((a, b) => Number(!!person.get(b.reporter_id)?.trusted) - Number(!!person.get(a.reporter_id)?.trusted)).map((r) => ({
       product: r.product, kind: r.kind, title: r.title, what: r.what, expected: r.expected, context: r.context, code: r.code,
-      follows: r.follows, repo: REPO_FOR[r.product], sent: r.created_at,
+      follows: r.follows, repo: REPO_FOR[r.product], sent: r.created_at, files: files.get(r.id) ?? [],
       reporter: { handle: person.get(r.reporter_id)?.handle ?? 'an explorer', trusted: !!person.get(r.reporter_id)?.trusted, joined: person.get(r.reporter_id)?.created_at ?? null }
     })),
     carry: notes.flatMap((n) => {
@@ -270,7 +279,7 @@ export async function tarsQueue(sb: Db, gates: Gates): Promise<{ file: QueueRepo
       return [{ id: n.id, code: r.code, repo: r.repo, number: r.issue_number, handle: person.get(r.reporter_id)?.handle ?? 'the reporter', body: n.body, at: n.created_at }];
     }),
     follow: following.map((r) => ({
-      code: r.code, repo: r.repo!, number: r.issue_number!, state: asState(r.state), bin: r.bin,
+      code: r.code, repo: r.repo!, number: r.issue_number!, state: asState(r.state), bin: r.bin, files: files.get(r.id) ?? [],
       tars_ids: ((tarsNotes ?? []) as { report_id: string; github_id: number | null }[]).filter((n) => n.report_id === r.id && n.github_id).map((n) => n.github_id!)
     }))
   };

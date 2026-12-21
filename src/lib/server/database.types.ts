@@ -416,6 +416,12 @@ export type DebugUploadRow = {
   user_note: string | null;
   storage_key: string;
   uploaded_at: string;
+  /** 0055 (D-118): the signed-in explorer who sent it; null for a link or an admin's push. */
+  uploader_id?: string | null;
+  /** 0055: the report of theirs it belongs to. */
+  report_id?: string | null;
+  /** 0055: sent by a trusted explorer, so fast-tracked. */
+  on_trust?: boolean;
 };
 
 export type AppTokenRow = {

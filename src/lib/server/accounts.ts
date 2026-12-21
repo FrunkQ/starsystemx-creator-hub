@@ -11,6 +11,7 @@ import * as audit from './audit';
 import * as r2 from './r2';
 import { tolerantWrite } from './tolerant';
 import * as badges from './integrations/badges';
+import { storageKeysOf } from './debugUploads';
 
 /** Every live comment by one person, taken down at once. Soft, exactly like a single removal. */
 export async function removeAllComments(sb: Db, actorId: string, creatorId: string, note: string | null): Promise<number> {
@@ -178,6 +179,9 @@ export async function deleteCreator(
     for (const s of shots ?? []) hashes.add(s.sha256 as string);
   }
 
+  // Private files they sent (D-118): the rows cascade with the account, so the keys are read first.
+  const privateFiles = await storageKeysOf(sb, who.id);
+
   if (opts.removeComments) {
     const { error } = await sb.from('comments').delete().eq('creator_id', who.id);
     if (error) throw new Error('could not delete the comments: ' + error.message);
@@ -191,6 +195,7 @@ export async function deleteCreator(
   if (!signInDeleted) console.error('SIGN-IN NOT DELETED', who.id, authErr?.message);
 
   for (const id of ids) await env.HUB_BUNDLES.delete(r2.bundleKey(id));
+  for (const key of privateFiles) await env.HUB_BUNDLES.delete(key);
   let freed = 0;
   for (const h of hashes) {
     try { if (await r2.deleteIfUnreferenced(env, sb, h)) freed++; }

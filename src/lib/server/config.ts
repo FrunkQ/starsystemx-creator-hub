@@ -140,6 +140,13 @@ export interface Gates {
   report_notes_per_user_per_day: number;
   /** Reports Tars files on GitHub in 24 hours from everyone together; past it they queue. */
   reports_filed_per_day: number;
+
+  // PRIVATE FILES FROM SIGNED-IN EXPLORERS (0055, D-118): the debug store without a link. Trusted explorers are
+  // fast-tracked: more a day and bigger files.
+  debug_files_per_user_per_day: number;
+  trusted_debug_files_per_user_per_day: number;
+  debug_user_max_bytes: number;
+  trusted_debug_user_max_bytes: number;
 }
 
 // Used only when a key is absent from the table - a missing row must never mean "no limit".
@@ -227,7 +234,12 @@ export const GATE_FALLBACKS: Gates = {
   reports_per_user_per_day: 3,
   trusted_reports_per_user_per_day: 10,
   report_notes_per_user_per_day: 20,
-  reports_filed_per_day: 100
+  reports_filed_per_day: 100,
+
+  debug_files_per_user_per_day: 3,
+  trusted_debug_files_per_user_per_day: 10,
+  debug_user_max_bytes: 25 * 1024 * 1024,
+  trusted_debug_user_max_bytes: 100 * 1024 * 1024
 };
 
 /**

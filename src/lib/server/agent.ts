@@ -26,10 +26,12 @@ export function agentMayUse(method: string, pathname: string): boolean {
   // Tars files reports sent through Explorers on GitHub and writes back (D-116, server/feedback.ts).
   if (pathname === '/api/v4/feedback/queue') return m === 'GET' || m === 'OPTIONS';
   if (/^\/api\/v4\/feedback\/r-[0-9a-z]{7}\/tars$/.test(pathname)) return m === 'POST' || m === 'OPTIONS';
+  // ...and opens a private file sent on a report, to diagnose it (D-118). Read only; never the upload.
+  if (/^\/api\/v4\/feedback\/file\/[0-9a-f-]{36}$/i.test(pathname)) return m === 'GET' || m === 'OPTIONS';
   return false;
 }
 
-export const AGENT_REFUSED = 'An agent key may only publish (POST /api/v4/push and its release) and file reports (the report queue). Everything else needs the owner.';
+export const AGENT_REFUSED = 'An agent key may only publish (POST /api/v4/push and its release) and file reports (the report queue and the files on reports). Everything else needs the owner.';
 
 /**
  * Things a push from an agent may not do, in words, or [] when it may go. The push itself is add-only
