@@ -6,6 +6,7 @@
 // control that protects this path. Every check that matters is in code, here.
 import { createClient } from '@supabase/supabase-js';
 import type { Database, Db } from './database.types';
+import { counted } from './requestLog';
 
 export interface HubEnv {
   SUPABASE_URL: string;
@@ -85,7 +86,9 @@ export function isDbTimeout(e: unknown): boolean {
   return name === 'TimeoutError' || name === 'AbortError' || /TimeoutError|AbortError|aborted due to timeout|signal timed out/i.test(message);
 }
 
-const GLOBAL = { fetch: timedFetch() };
+const timed = timedFetch();
+/** Timed, and counted against the request that asked (requestLog.ts). */
+const GLOBAL = { fetch: (async (input, init) => counted(await timed(input, init))) as typeof fetch };
 
 export function db(env: HubEnv): Db {
   return createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {

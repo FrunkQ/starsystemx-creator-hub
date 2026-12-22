@@ -1,6 +1,7 @@
 import type { PageServerLoad, Actions } from './$types';
 import { error, fail } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
+import { nodeRowsOf } from '$lib/server/nodeRows';
 import * as ledger from '$lib/server/ledger';
 import { ensureCover, coverNodeFrom } from '$lib/server/cover';
 import { reindexSystem } from '$lib/server/reindex';
@@ -35,12 +36,9 @@ export const load: PageServerLoad = async ({ params, platform, setHeaders, url, 
   // through /mine, not here. Never 403: whether a slug exists is not a visitor's business.
   if (!system || system.state !== 'public' || system.visibility !== 'public') throw error(404, 'Not found');
 
-  const [{ data: bodies }, { data: constructs }, { data: creator }, { data: assets }] = await Promise.all([
-    // `*`, deliberately: 0015 added `distance`/`map_x`/`map_y`, and naming a column the database
-    // does not have yet fails the whole select - which would empty the page until the owner ran
-    // the migration. `*` returns whatever exists.
-    sb.from('bodies').select('*').eq('system_id', system.id).order('name'),
-    sb.from('constructs').select('*').eq('system_id', system.id).order('name'),
+  const [{ bodies, constructs }, { data: creator }, { data: assets }] = await Promise.all([
+    // The heavy part of the page, from R2 unless the map has been re-read since (D-120).
+    nodeRowsOf(env, sb, system, platform?.context?.waitUntil?.bind(platform.context)),
     sb.from('creators').select('handle, display_name').eq('id', system.creator_id).maybeSingle(),
     sb.from('system_assets').select('sha256').eq('system_id', system.id)
   ]);

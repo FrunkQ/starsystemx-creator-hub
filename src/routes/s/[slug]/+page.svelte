@@ -498,7 +498,7 @@
       {#each findMore as t (t.tag)}
         <!-- The problem pill points at the help, not at a list of other broken maps. -->
         {#if t.tag === PROBLEM_TAG}<a class="tag warn" href="#problems">{t.tag}</a>
-        {:else}<a class="tag" class:mine={t.mine} href="/browse?tag={t.tag}">{t.tag}</a>{/if}
+        {:else}<a class="tag" class:mine={t.mine} rel="nofollow" href="/browse?tag={t.tag}">{t.tag}</a>{/if}
       {/each}
     </div>
   {/if}

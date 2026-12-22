@@ -42,7 +42,7 @@
     <span class="lbl">Contains</span>
     <a href={qs(null)} class:on={!data.contains} data-sveltekit-noscroll>anything</a>
     {#each data.choices as ch (ch.slug)}
-      <a href={qs(ch.slug)} class:on={data.contains?.slug === ch.slug} data-sveltekit-noscroll>{ch.label}{#if ch.packs} <span class="n">{ch.packs}</span>{/if}</a>
+      <a rel="nofollow" href={qs(ch.slug)} class:on={data.contains?.slug === ch.slug} data-sveltekit-noscroll>{ch.label}{#if ch.packs} <span class="n">{ch.packs}</span>{/if}</a>
     {/each}
   </nav>
 {/if}
@@ -92,7 +92,7 @@
       <p class="blurb">{s.blurb}</p>
       {#if s.failed}<p class="panel">This shelf could not be read right now.</p>{/if}
       <div class="grid">{#each s.items as c (c.slug)}{@render v3card(c)}{/each}</div>
-      <p class="all"><a href={s.all}>{s.more ? 'See them all, with every filter' : 'Open on Browse, with every filter'}</a></p>
+      <p class="all"><a rel="nofollow" href={s.all}>{s.more ? 'See them all, with every filter' : 'Open on Browse, with every filter'}</a></p>
     </section>
   {/if}
 {/each}

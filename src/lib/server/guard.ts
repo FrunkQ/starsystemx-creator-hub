@@ -45,6 +45,29 @@ export function isScraper(userAgent: string | null): boolean {
 }
 
 /**
+ * A FILTERED LIST IS A CRAWLER TRAP (D-120). Every pill on /browse links to the same list plus one
+ * more tag, in three orders and three kinds, so a crawler that follows links never runs out of new
+ * addresses, and each one is a fresh database read of up to sixty cards. Every map is in the
+ * sitemap, so a crawler that asks for a filtered list is given one light page naming every map
+ * instead (crawlerList.ts).
+ *
+ * Link previews are let through: somebody pasting a filtered list into Discord is what the plain
+ * links are for.
+ */
+const PREVIEW = /Discordbot|Slackbot|Twitterbot|facebookexternalhit|TelegramBot|WhatsApp|LinkedInBot|redditbot|Mastodon|Bluesky|Applebot/i;
+const CRAWLER = /bot\b|crawl|spider|slurp/i;
+
+export function isFilteredList(url: URL): boolean {
+  return /^\/(browse|rules|shelves)(\/__data\.json)?\/?$/.test(url.pathname) && url.search.length > 1;
+}
+
+/** True for a self-declared crawler asking for a filtered list. */
+export function isTrapped(userAgent: string | null, url: URL): boolean {
+  const ua = userAgent ?? '';
+  return isFilteredList(url) && CRAWLER.test(ua) && !PREVIEW.test(ua);
+}
+
+/**
  * Cloudflare's rate limiting binding (wrangler.toml `[[ratelimits]]`). Optional: a build without
  * it, local dev and tests just skip the check.
  */

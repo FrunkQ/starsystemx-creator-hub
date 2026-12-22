@@ -70,5 +70,15 @@ namespace_id = "1094"
   limit = 300
   period = 60
 
+# WORKERS LOGS (D-120): one line per dynamic request, written by src/lib/server/requestLog.ts, with
+# what it read from the database. Cloudflare's own per-request record is off: it would add the full
+# address asked for, search words included, which our line leaves out.
+[observability]
+enabled = true
+
+  [observability.logs]
+  enabled = true
+  invocation_logs = false
+
 # SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are secrets, set in the dashboard or with:
 #   wrangler secret put SUPABASE_SERVICE_ROLE_KEY

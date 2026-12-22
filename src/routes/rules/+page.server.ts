@@ -23,7 +23,7 @@ import { db } from '$lib/server/db';
 import { tolerantSelect } from '$lib/server/tolerant';
 import { readOverrides, groupOverrides, KIND_PLURAL, type OverrideKind } from '$lib/bundle/overrides';
 
-export const load: PageServerLoad = async ({ platform, url }) => {
+export const load: PageServerLoad = async ({ platform, url, setHeaders }) => {
   const env = platform?.env;
   if (!env?.SUPABASE_URL) return { rows: [], maps: {}, kinds: [], kind: '', total: 0 };
 
@@ -48,6 +48,10 @@ export const load: PageServerLoad = async ({ platform, url }) => {
   if (readError) throw error(500, 'The rules library could not be read.');
   // The column is not there yet: an empty library is the honest answer, not an error page.
   if (dropped.includes('rule_overrides')) return { rows: [], maps: {}, kinds: [], kind: '', total: 0 };
+
+  // Every public map's rules, whole, on every view - and until D-120 with no cache header at all, so
+  // the edge never kept a copy. Ten minutes: a rule somebody has just published can wait that long.
+  setHeaders({ 'cache-control': 'public, max-age=600' });
 
   const maps: Record<string, { slug: string; title: string }> = {};
   const items = [];

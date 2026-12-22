@@ -9,6 +9,7 @@ import type { HubEnv } from './db';
 import type { Gates } from './config';
 import * as audit from './audit';
 import * as r2 from './r2';
+import { nodeRowsKey } from './nodeRows';
 import { tolerantWrite } from './tolerant';
 import * as badges from './integrations/badges';
 import { storageKeysOf } from './debugUploads';
@@ -106,6 +107,7 @@ export async function deleteSystem(
   if (error) throw new Error('could not delete the map: ' + error.message);
 
   await env.HUB_BUNDLES.delete(r2.bundleKey(system.id));
+  await env.HUB_BUNDLES.delete(nodeRowsKey(system.id));
   let freed = 0;
   for (const h of hashes) {
     try { if (await r2.deleteIfUnreferenced(env, sb, h)) freed++; }
@@ -195,6 +197,7 @@ export async function deleteCreator(
   if (!signInDeleted) console.error('SIGN-IN NOT DELETED', who.id, authErr?.message);
 
   for (const id of ids) await env.HUB_BUNDLES.delete(r2.bundleKey(id));
+  for (const id of ids) await env.HUB_BUNDLES.delete(nodeRowsKey(id));
   for (const key of privateFiles) await env.HUB_BUNDLES.delete(key);
   let freed = 0;
   for (const h of hashes) {

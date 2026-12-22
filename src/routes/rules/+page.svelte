@@ -65,7 +65,7 @@
   <div class="kinds">
     <a class="tag" class:on={!data.kind} href={href('')}>all<span class="n">{data.total}</span></a>
     {#each data.kinds as k (k.kind)}
-      <a class="tag" class:on={data.kind === k.kind} href={href(k.kind)}>
+      <a class="tag" class:on={data.kind === k.kind} rel="nofollow" href={href(k.kind)}>
         {k.label}<span class="n">{k.n}</span>
       </a>
     {/each}

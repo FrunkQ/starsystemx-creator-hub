@@ -2,7 +2,7 @@
 // Cloudflare account down; these pin what the Worker does about it.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { isScraper, withinLimit, edgeCacheable, edgeSeconds, forEdge, EDGE_MAX_S } from '../src/lib/server/guard';
+import { isScraper, isTrapped, withinLimit, edgeCacheable, edgeSeconds, forEdge, EDGE_MAX_S } from '../src/lib/server/guard';
 
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const req = (path: string, headers: Record<string, string> = {}, method = 'GET') =>
@@ -100,6 +100,7 @@ describe('robots.txt', () => {
     for (const bot of ["'GPTBot'", "'CCBot'", "'Bytespider'", "'Google-Extended'"]) expect(r).toContain(bot);
     expect(r).toContain("'Disallow: /asset/'");
     expect(r).toContain("'Crawl-delay: 10'");
+    for (const p of ['browse', 'rules', 'shelves']) expect(r).toContain("'Disallow: /" + p + "?'");
   });
 });
 
@@ -114,5 +115,25 @@ describe('the edge copy is keyed by build (27 Nov 2026)', async () => {
   it('the zone-cache refusal is not stored in the Worker\'s own copy', () => {
     const res = new Response('x', { headers: { 'cache-control': 'public, max-age=60', [ZONE_NO_STORE[0]]: ZONE_NO_STORE[1] } });
     expect(forEdge(res, 60).headers.has(ZONE_NO_STORE[0])).toBe(false);
+  });
+});
+
+describe('filtered lists are not a crawler trap (D-120)', () => {
+  const u = (p: string) => new URL('https://explorers.starsystemx.com' + p);
+  const GOOGLE = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+  it('refuses a self-declared crawler a filtered list, and nothing else', () => {
+    for (const p of ['/browse?tag=ice&tag=life', '/browse/__data.json?tag=ice', '/rules?kind=liquid', '/shelves?contains=ships'])
+      expect(isTrapped(GOOGLE, u(p)), p).toBe(true);
+    for (const p of ['/', '/browse', '/shelves', '/rules', '/s/sol', '/s/sol?reported', '/sitemap.xml'])
+      expect(isTrapped(GOOGLE, u(p)), p).toBe(false);
+  });
+  it('lets people and link previews have them', () => {
+    expect(isTrapped(CHROME, u('/browse?tag=ice'))).toBe(false);
+    expect(isTrapped(null, u('/browse?tag=ice'))).toBe(false);
+    expect(isTrapped('Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)', u('/browse?tag=ice'))).toBe(false);
+  });
+  it('every filter link says nofollow', () => {
+    const page = readFileSync('src/routes/browse/+page.svelte', 'utf8');
+    expect(page.match(/href=\{href\(/g)?.length).toBe(page.match(/rel="nofollow" href=\{href\(/g)?.length);
   });
 });

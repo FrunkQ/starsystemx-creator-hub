@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.86.0 - 2026-12-22
+
+**Far less read from the database.** A map's page used to read every object in the map from the database each time
+somebody looked at it. Those are now kept in the site's file store and read from the database only when the map
+changes. Search-engine crawlers no longer wander the endless combinations of filters on Browse, Rules and
+Shelves: they get one light page naming every map with its description. The site now logs what each request
+reads from the database, without addresses, names or search words. The custom rules page is kept for ten minutes, so a
+newly published rule can take that long to show there. No database change needed.
+
 ## 0.85.0 - 2026-12-21
 
 **Priority supporters.** Explorers has a second stage of trust. A priority supporter has everything a trusted
