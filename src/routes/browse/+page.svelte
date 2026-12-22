@@ -56,9 +56,9 @@
     <section>
       <h2>Kind</h2>
       <div class="pills">
-        <a class="tag" class:on={!data.kind} href={href({ kind: null })}>all</a>
-        <a class="tag" class:on={data.kind === 'starmap'} href={href({ kind: 'starmap' })}>starmaps</a>
-        <a class="tag" class:on={data.kind === 'system'} href={href({ kind: 'system' })}>systems</a>
+        <a class="tag" class:on={!data.kind} rel="nofollow" href={href({ kind: null })}>all</a>
+        <a class="tag" class:on={data.kind === 'starmap'} rel="nofollow" href={href({ kind: 'starmap' })}>starmaps</a>
+        <a class="tag" class:on={data.kind === 'system'} rel="nofollow" href={href({ kind: 'system' })}>systems</a>
       </div>
     </section>
 
@@ -69,7 +69,7 @@
           {#each group.tags as tag}
             {@const n = data.counts[tag] ?? 0}
             {#if n > 0 || selected.has(tag)}
-              <a class="tag" class:on={selected.has(tag)} href={href({ tag })}>
+              <a class="tag" class:on={selected.has(tag)} rel="nofollow" href={href({ tag })}>
                 {tag}{#if n > 0}<span class="n">{n}</span>{/if}
               </a>
             {/if}
@@ -87,7 +87,7 @@
           <div class="pills">
             {#each live as tag}
               {@const n = data.counts[tag] ?? 0}
-              <a class="tag mine" class:on={selected.has(tag)} href={href({ tag })}>
+              <a class="tag mine" class:on={selected.has(tag)} rel="nofollow" href={href({ tag })}>
                 {tag}{#if n > 0}<span class="n">{n}</span>{/if}
               </a>
             {/each}
@@ -105,9 +105,9 @@
     <div class="bar">
       <span>{data.systems.length} {data.systems.length === 1 ? 'map' : 'maps'}</span>
       <span class="spacer"></span>
-      <a class:on={data.sort === 'loved'} href={href({ sort: 'loved' })}>Most loved</a>
-      <a class:on={data.sort === 'new'} href={href({ sort: 'new' })}>Newest</a>
-      <a class:on={data.sort === 'detailed'} href={href({ sort: 'detailed' })} title="The maps with the most written about their objects, first">Most written up</a>
+      <a class:on={data.sort === 'loved'} rel="nofollow" href={href({ sort: 'loved' })}>Most loved</a>
+      <a class:on={data.sort === 'new'} rel="nofollow" href={href({ sort: 'new' })}>Newest</a>
+      <a class:on={data.sort === 'detailed'} rel="nofollow" href={href({ sort: 'detailed' })} title="The maps with the most written about their objects, first">Most written up</a>
     </div>
 
     {#if data.narrow.length}
@@ -115,7 +115,7 @@
       <div class="narrow">
         <span>Narrow it down:</span>
         {#each data.narrow as tag}
-          <a class="tag" href={href({ tag })}>{tag}<span class="n">{data.counts[tag]}</span></a>
+          <a class="tag" rel="nofollow" href={href({ tag })}>{tag}<span class="n">{data.counts[tag]}</span></a>
         {/each}
       </div>
     {/if}

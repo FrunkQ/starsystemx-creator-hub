@@ -9,7 +9,9 @@ import { ACCESS_COOKIE, REFRESH_COOKIE, setSession, clearSession } from '$lib/se
 import { PUBLIC_CORS, preflight, isAppApi, isAppOrigin, appCors } from '$lib/server/cors';
 import { loadGates } from '$lib/server/config';
 import { counter, categoryOf, flushIfDue } from '$lib/server/traffic';
-import { isScraper, withinLimit, edgeCacheable, edgeSeconds, forEdge, edgeKey, ZONE_NO_STORE } from '$lib/server/guard';
+import { withTally, logLine } from '$lib/server/requestLog';
+import { readCrawlerList, crawlerListKey, CRAWLER_LIST_S } from '$lib/server/crawlerList';
+import { isScraper, isTrapped, withinLimit, edgeCacheable, edgeSeconds, forEdge, edgeKey, ZONE_NO_STORE } from '$lib/server/guard';
 
 /**
  * The endpoints the SSE app reaches CROSS-ORIGIN. All public, all uncredentialed.
@@ -30,7 +32,16 @@ function isPublicApi(pathname: string): boolean {
     || pathname.startsWith('/asset/');
 }
 
-export const handle: Handle = async ({ event, resolve }) => {
+/** Every dynamic request leaves one line saying what it read from the database (requestLog.ts). */
+export const handle: Handle = async (input) => {
+  const tally = { calls: 0, bytes: 0 };
+  const started = Date.now();
+  const res = await withTally(tally, () => answer(input));
+  console.log(JSON.stringify(logLine(input.event.request, input.event.url, res.status, Date.now() - started, tally)));
+  return res;
+};
+
+const answer: Handle = async ({ event, resolve }) => {
   event.locals.viewer = null;
 
   // Preflight, before anything else touches the request.
@@ -71,6 +82,24 @@ export const handle: Handle = async ({ event, resolve }) => {
       flushIfDue(sb, event.platform?.context);
       return new Response('Automated collection is not allowed here. See /robots.txt.\n', {
         status: 403, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
+      });
+    }
+    if (isTrapped(event.request.headers.get('user-agent'), event.url)) {
+      const cache = (event.platform?.caches as unknown as { default?: Cache } | undefined)?.default;
+      const key = crawlerListKey(event.url.origin, version);
+      let list = await cache?.match(key).then((r) => r?.text()).catch(() => undefined);
+      if (!list) {
+        list = (await readCrawlerList(sb, event.url.origin)) ?? undefined;
+        if (list && cache) {
+          const put = cache.put(key, new Response(list, { headers: { 'cache-control': 'public, max-age=' + CRAWLER_LIST_S } })).catch(() => undefined);
+          event.platform?.context?.waitUntil(put);
+        }
+      }
+      counter.record(category, list?.length ?? 0);
+      flushIfDue(sb, event.platform?.context);
+      return new Response(list ?? 'The list could not be read right now. See /sitemap.xml.\n', {
+        status: list ? 200 : 503,
+        headers: { 'content-type': (list ? 'text/html' : 'text/plain') + '; charset=utf-8', 'cache-control': 'no-store' }
       });
     }
     if (!(await withinLimit(env.PUBLIC_LIMIT, ip))) {

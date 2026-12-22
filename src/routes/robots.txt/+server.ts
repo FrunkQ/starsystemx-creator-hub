@@ -34,6 +34,10 @@ export const GET: RequestHandler = async ({ platform, url, setHeaders }) => {
     'Disallow: /private/',
     // Covers and screenshots are reached from the pages; a crawler has no need to walk them.
     'Disallow: /asset/',
+    // Filtered lists: every pill links to one more combination, without end (D-120, guard.ts).
+    'Disallow: /browse?',
+    'Disallow: /rules?',
+    'Disallow: /shelves?',
     '',
     'Sitemap: ' + base + '/sitemap.xml',
     ''

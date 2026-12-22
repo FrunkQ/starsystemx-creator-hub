@@ -3176,3 +3176,18 @@ seriousness beats tier (standing orders the queue and breaks ties, never outrank
 promised for money, and supporter status is private (shown only on their own account page and to staff; Tars never
 says it on GitHub).
 
+
+### D-120. A map's objects are read from Postgres once, and filtered lists are closed to crawlers (22 Dec 2026)
+
+Supabase egress went from almost nothing to 400 to 480 MB a day from 2 Dec, 9.58 GB in the period against the free
+plan's 5. No version went live between 30 Nov and 7 Dec, so it was requests, not a release. Two reads were expensive
+by design. (1) `/s/<slug>` read every `bodies` and `constructs` row with its `snippet` on each view the edge had not
+kept in the last minute; they are now kept in R2 (`server/nodeRows.ts`, one object per map, valid while
+`systems.reindexed_at` is unchanged, never kept within five minutes of it because an upload stamps before it writes).
+(2) `/browse`, `/rules` and `/shelves` filters are links to ever more combinations, so a crawler never finishes;
+robots.txt disallows them with a query, the links say nofollow, and a self-declared crawler (`guard.ts`
+`isTrapped`, link previews excepted) gets one light page naming every map with its blurb, cached six hours
+(`crawlerList.ts`; Alex, 22 Dec: "hand crawlers info ... and tell it to leave"). `/rules` also had no cache header; it now has ten minutes. (3) Nobody
+could say who was asking, so every dynamic request now writes one line to Workers Logs with its path, agent, network
+and database bytes (`requestLog.ts`), never an address, an account or a search word. The cause above is inferred
+from the code and the dates; those lines are what confirm or correct it.
