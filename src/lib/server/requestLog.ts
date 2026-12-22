@@ -34,12 +34,17 @@ export async function counted(res: Response): Promise<Response> {
   return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
 }
 
+/** Only public things are named. A one-shot upload link's token, a handle or a report's code is not. */
+export function safePath(pathname: string): string {
+  return pathname.replace(/^(\/(?:api\/)?debug|\/admin\/(?:debug|explorers)|\/manage|\/api\/admin\/backup|\/api\/v4\/(?:push|feedback(?:\/file)?))\/(?!file(?:\/|$)|queue$|__data\.json$)[^/]+/, '$1/*');
+}
+
 export function logLine(request: Request, url: URL, status: number, ms: number, tally: Tally): Record<string, unknown> {
   const cf = (request as unknown as { cf?: { asOrganization?: string; country?: string } }).cf;
   return {
     log: 'request',
     method: request.method,
-    path: url.pathname,
+    path: safePath(url.pathname),
     params: [...new Set(url.searchParams.keys())].slice(0, 12).join(','),
     status, ms,
     dbCalls: tally.calls,
