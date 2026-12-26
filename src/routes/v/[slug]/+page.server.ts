@@ -8,6 +8,7 @@ import { shelfOf, SHELVES } from '$lib/v4/read';
 import { editV4Listing, setOwnShelf, isServed, goneVersion, GONE_MESSAGE, TITLE_MAX, SUMMARY_MAX } from '$lib/server/v4';
 import { cleanSetting } from '$lib/fanWork';
 import { listingSlugOf } from '$lib/server/listing';
+import { loadRequires } from '$lib/server/requires';
 
 export const load: PageServerLoad = async ({ platform, params, locals, url }) => {
   const env = platform?.env;
@@ -39,6 +40,7 @@ export const load: PageServerLoad = async ({ platform, params, locals, url }) =>
     item, maker, listingSlug, versions: versions ?? [], staff, mine, openReports: openReports ?? 0,
     shelfTitle: shelf?.title ?? 'Campaigns',
     signedIn: !!locals.viewer,
+    requires: item.kind === 'pack' ? await loadRequires(sb, item.requires) : null,
     limits: { title: TITLE_MAX, summary: SUMMARY_MAX },
     metaUrl: `${site.url}/api/v4/${item.slug}`,
     fileUrl: `${site.url}/api/v4/${item.slug}/file`

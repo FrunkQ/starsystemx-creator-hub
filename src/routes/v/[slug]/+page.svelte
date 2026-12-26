@@ -5,6 +5,7 @@
   import { sse4OpenUrl } from '$lib/addresses';
   import { enhance } from '$app/forms';
   import ItemBadges from '$lib/components/ItemBadges.svelte';
+  import Requires from '$lib/components/Requires.svelte';
   import { v4Badges } from '$lib/itemBadges';
   let { data, form } = $props();
   // The licence in words with what others may do (D-117): one licence or an AND / OR mix of known ones.
@@ -87,13 +88,15 @@
   <button onclick={copyLink}>{copied ? 'Copied' : 'Copy the link'}</button>
 </div>
 
+{#if it.kind === 'pack'}<Requires needs={it.requires} requires={data.requires} />{/if}
+
 <dl class="panel facts">
   <dt>Made by</dt><dd>{data.maker?.display_name ?? data.maker?.handle ?? 'unknown'}</dd>
   {#if it.kind === 'pack'}
     <dt>Pack</dt><dd class="mono">{it.pack_id} {it.pack_version}</dd>
     <dt>Kind</dt><dd>{it.pack_kinds.join(', ')}{#if it.fictional} · <strong>fictional physics</strong>: its results are marked fictional wherever they are used{/if}</dd>
     <dt>Holds</dt><dd>{whatItHolds(it, 99) || 'nothing listed'}</dd>
-    <dt>Needs</dt><dd>{#if it.requires.length}{#each it.requires as r, i (r.id)}<span class="mono">{r.id} {r.range}</span>{i < it.requires.length - 1 ? ', ' : ''}{/each}{:else}no other packs{/if}</dd>
+    {#if !it.requires.length}<dt>Requires</dt><dd>no other packs</dd>{/if}
     <dt>Kernel</dt><dd class="mono">{it.kernel_range}</dd>
     <dt>Licence</dt><dd>{licenceText(it.licence_id ?? licenceIdOf(it.licence), it.licence)}</dd>
   {:else}

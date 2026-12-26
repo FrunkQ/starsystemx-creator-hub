@@ -2,6 +2,7 @@
   import { enhance } from '$app/forms';
   import { fanWorkNotice } from '$lib/fanWork';
   import { sse4OpenUrl } from '$lib/addresses';
+  import Requires from '$lib/components/Requires.svelte';
   let { data, form } = $props();
   const v = $derived(data.view);
   const l = $derived(v.listing);
@@ -83,6 +84,8 @@
     <a class="download plain" href="/v/{v.newest.slug}">{l.kind === 'pack' ? `Version ${v.newest.pack_version}` : `Revision ${v.newest.revision ?? 1}`}</a>
   </div>
 {/if}
+
+{#if l.kind === 'pack'}<Requires needs={v.newest?.requires ?? []} requires={data.requires} />{/if}
 
 <dl class="panel facts">
   <dt>Made by</dt><dd>{v.maker?.display_name ?? v.maker?.handle ?? 'unknown'}</dd>
