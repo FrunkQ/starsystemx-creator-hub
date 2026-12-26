@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.87.0 - 2026-12-26
+
+**A pack's page says what it requires.** A pack that needs other packs now has a Requires list on its page, and on
+each version's page: a link to each pack where it is on Explorers, what it is, who made it and its licence. Packs
+needed by those packs are listed too. A pack that comes with SSE4 says so, and one that nobody has published is
+named as not available. No database change needed.
+
 ## 0.86.0 - 2026-12-22
 
 **Far less read from the database.** A map's page used to read every object in the map from the database each time

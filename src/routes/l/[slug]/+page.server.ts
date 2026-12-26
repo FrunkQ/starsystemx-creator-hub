@@ -9,6 +9,7 @@ import { loadListing, pictureUrl, askForRemoval, setListingShelf } from '$lib/se
 import { isServed } from '$lib/server/v4';
 import { whatItHolds } from '$lib/v4/read';
 import * as audit from '$lib/server/audit';
+import { loadRequires } from '$lib/server/requires';
 import { ensureCard } from '$lib/server/pictures';
 
 export const load: PageServerLoad = async ({ platform, params, locals, url }) => {
@@ -36,6 +37,7 @@ export const load: PageServerLoad = async ({ platform, params, locals, url }) =>
   return {
     view: { ...view, contents },
     mine, staff, signedIn: !!locals.viewer, pushedBy,
+    requires: view.listing.kind === 'pack' ? await loadRequires(sb, view.newest?.requires) : null,
     cover: view.cover ? pictureUrl(site.url, view.cover) : null,
     coverSha: view.cover,
     chosenCover: view.listing.cover_sha256,

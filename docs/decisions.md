@@ -3191,3 +3191,14 @@ robots.txt disallows them with a query, the links say nofollow, and a self-decla
 could say who was asking, so every dynamic request now writes one line to Workers Logs with its path, agent, network
 and database bytes (`requestLog.ts`), never an address, an account or a search word. The cause above is inferred
 from the code and the dates; those lines are what confirm or correct it.
+
+
+### D-121. A pack's page lists what it requires, all the way down (26 Dec 2026)
+
+Alex, 26 Dec: "in a store when a pack needs other packs - no-where do you see what they are - maybe a 'requires:' and
+say where the link is available just now and what they are and their licence". `/l/<pack id>` showed nothing and
+`/v/<slug>` showed bare ids. Both now carry one Requires panel (`components/Requires.svelte`). It uses SSE4's own
+"this needs" plan (`v4/resolve.ts`), so the version named is the one the app would fetch, and packs brought in by
+other packs are listed with who needs them. Packs that ship inside SSE4 are not on Explorers and are named from
+`v4/builtInPacks.ts`, a hand-kept copy: when SSE4 gains a pack others may require, add it there, or the page says
+nobody has published it. If the shelves cannot be read, the page still opens and names the ids alone.
