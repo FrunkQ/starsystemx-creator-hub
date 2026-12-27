@@ -191,6 +191,29 @@ describe('the contents index (PH3)', () => {
       { key: 'palette', thing_id: 'ada.drive', name: 'Ion drive', figures: null }
     ]));
   });
+
+  it('says nothing of what a pack keeps for the game master (D-122)', () => {
+    const built = (...parts: string[]) => ({ build: { parts: parts.map((part) => ({ part })) } });
+    const doc = yards('0.2.0', { provides: { other: {
+      designs: [
+        { id: 'ada.hidden', name: 'The thing in the hills', made: built('ada.shell', 'ada.drive') },
+        { id: 'ada.base', name: 'Base', made: built('ada.drive') },
+        { id: 'ada.both', name: 'Both', made: built('ada.drive') },
+        { id: 'ada.loose', name: 'Loose', made: built('ada.drive') }
+      ],
+      palette: { parts: [{ id: 'ada.shell', name: 'Grown hull' }, { id: 'ada.drive', name: 'Ion drive' }, { id: 'ada.spare', name: 'Spare' }] },
+      groups: [{ id: 'ada.colony', name: 'Colony', things: [
+        { design: 'ada.hidden', name: 'the thing', gm_only: true }, { design: 'ada.base' }, { design: 'ada.both', gm_only: true }, { design: 'ada.both' }
+      ] }],
+      postcard_sets: [{ id: 'ada.cards', name: 'Cards', cards: [{ id: 'a' }, { id: 'b', bookmark: { gm_only: true } }] }]
+    } } });
+    const before = JSON.stringify(doc);
+    const names = contentsOf(doc).map((r) => r.name);
+    expect(names.sort()).toEqual(['Base', 'Both', 'Cards', 'Ion drive', 'Loose', 'Spare']);
+    const read = readV4(enc(doc), 1e6);
+    expect(read.ok && read.item.kind === 'pack' && read.item.provides.designs).toBe(3);
+    expect(JSON.stringify(doc)).toBe(before);
+  });
 });
 
 // A 2 x 3 PNG and a minimal JPEG header, built by hand.

@@ -3202,3 +3202,12 @@ say where the link is available just now and what they are and their licence". `
 other packs are listed with who needs them. Packs that ship inside SSE4 are not on Explorers and are named from
 `v4/builtInPacks.ts`, a hand-kept copy: when SSE4 gains a pack others may require, add it there, or the page says
 nobody has published it. If the shelves cannot be read, the page still opens and names the ids alone.
+
+
+### D-122. What a pack keeps for the game master is not on its listing (27 Dec 2026)
+
+Alex, 26 Dec, of a postcard that gives an adventure away: "it does not show on exploreers site or to players", then
+"maybe just a hide from store". SSE4 marks a postcard, or a thing in a pack's group, `gm_only`. `v4/hidden.ts` takes
+those out before the contents index and the counts are made, with the designs only they put down and the parts only
+those designs use, so an author marks one place and the rest follows. The bytes are never rewritten (a pack's hash is
+its identity), so this hides a thing from browsers, not from someone who opens the file.
