@@ -23,6 +23,7 @@
 import { holdsLine, THINGS } from './holds';
 import { Gunzip } from 'fflate';
 import { aboutOf } from './packLabel';
+import { toldProvides } from './hidden';
 import contentsTable from './pack-contents.json';
 import { applyGoes, packStays } from './goes';
 import { licenceIdOf, readBuiltOn, type BuiltOn, type LicenceTerms } from './licence';
@@ -209,7 +210,7 @@ function readPack(d: Record<string, unknown>, bytes: Uint8Array): V4Read {
 
   const p = isObj(d.provides) ? d.provides : {};
   const other = isObj(p.other) ? p.other : {};
-  const provides = containsOf(p);
+  const provides = containsOf(toldProvides(p));
 
   // A pack that carries tags and nothing that computes is a tag set, whatever kind it names.
   const onlyTags = !!provides.tag_groups && Object.keys(provides).every((k) => k === 'tag_groups' || k === 'rules' || k === 'vocabulary');

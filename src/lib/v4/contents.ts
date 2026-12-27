@@ -6,6 +6,7 @@
 // page shows its ships from this, and a search can find one ship inside a set.
 import contentsTable from './pack-contents.json';
 import { thingsOf } from './read';
+import { toldProvides } from './hidden';
 
 export interface ContentRow { key: string; thing_id: string; name: string | null; figures: Record<string, number> | null }
 
@@ -33,9 +34,9 @@ function figuresOf(raw: unknown): Record<string, number> | null {
   return Object.keys(out).length ? out : null;
 }
 
-/** The contents index rows of a pack manifest, once per key and id, capped. */
+/** The contents index rows of a pack manifest, once per key and id, capped. What the pack keeps for the game master is not in it. */
 export function contentsOf(d: Record<string, unknown>): ContentRow[] {
-  const provides = isObj(d.provides) ? d.provides : {};
+  const provides = isObj(d.provides) ? toldProvides(d.provides) : {};
   const other = isObj(provides.other) ? provides.other : {};
   const about = isObj(d.about) ? d.about : {};
   const figures = isObj(about.figures) ? about.figures : {};

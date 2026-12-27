@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.88.0 - 2026-12-27
+
+**What a pack keeps for the game master stays off its page.** A pack made in SSE4 can mark a postcard or a place "hide
+from store". Its page and cover used to name every ship design in the file all the same, so a secret ship would have
+been listed. Now the page, the cover and the counts leave out what is marked, and the designs and parts used by nothing
+else. The file itself is served whole and unchanged, so somebody who downloads and reads it can still find them. It
+counts for versions published from now on. No database change needed.
+
 ## 0.87.0 - 2026-12-26
 
 **A pack's page says what it requires.** A pack that needs other packs now has a Requires list on its page, and on
