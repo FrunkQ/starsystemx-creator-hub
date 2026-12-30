@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.91.0 - 2026-12-30
+
+**A pack's picture shows what is in the pack.** Every official pack has a new cover drawn by SSE4 from the pack's own
+ships, bases and parts: the rockets of the history pack standing in a row, the parts of a parts pack laid out, the
+Liberator for the Liberator. Small icons say what kinds of thing each pack carries (a setting, constructs, parts,
+physics, looks, a game system). A pack with no picture gets its icon drawn large.
+
+**Postcards are on a pack's page.** A listing now holds its pack's postcards as pictures, read from the file. Nothing
+needs uploading. Any one of them, or a picture you add, can be the front. Postcards marked for the game master are
+never read, and another maker's postcards wait for review like any picture they upload (D-126). No database change
+needed.
+
 ## 0.90.0 - 2026-12-30
 
 **Packs have front covers.** The Shelves page was a wall of text. Each SSE4 pack and campaign is now a cover picture

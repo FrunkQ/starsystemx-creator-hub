@@ -24,7 +24,8 @@ import { holdsLine } from '$lib/v4/holds';
 import { cleanScreen, cleanLook } from '$lib/v4/screens';
 import { cleanSketch, sketchNodes, sketchCounts } from '$lib/v4/sketch';
 import { renderCover, DEFAULT_COVER_OPTIONS } from '$lib/cover/generate';
-import { NO_TABLE } from './v4';
+import { NO_TABLE, v4Key } from './v4';
+import { isPostcard, postcardPictures, POSTCARDS_FROM } from '$lib/v4/postcards';
 import { standingOf } from './standing';
 
 export type PictureState = 'shown' | 'waiting';
@@ -103,6 +104,55 @@ export async function ensureCard(env: HubEnv, sb: Db, listingId: string, label: 
   }
 }
 
+/**
+ * THE PACK'S POSTCARDS AS LISTING PICTURES (D-126), read from its newest version. Kept as 'app' pictures (SSE4
+ * drew them) at POSTCARDS_FROM and on, through the same review as any picture. A newer version replaces the set:
+ * a postcard it no longer has, or now keeps for the game master, goes. Never throws. True when anything changed.
+ */
+export async function ensurePostcards(env: HubEnv, sb: Db, listingId: string): Promise<boolean> {
+  try {
+    const { data: l } = await sb.from('v4_listings').select('*').eq('id', listingId).maybeSingle();
+    const listing = l as V4ListingRow | null;
+    if (!listing?.newest_item_id || listing.kind !== 'pack') return false;
+    const [{ data: it }, { data: rows, error: noColumn }] = await Promise.all([
+      sb.from('v4_items').select('*').eq('id', listing.newest_item_id).maybeSingle(),
+      sb.from('v4_listing_pictures').select('*').eq('listing_id', listingId)
+    ]);
+    const item = it as V4ItemRow | null;
+    if (!item || noColumn) return false;
+    const current = (rows ?? []) as (V4ListingPictureRow & { source?: string })[];
+    const old = current.filter(isPostcard);
+    if (old.some((p) => p.item_id === item.id)) return false;
+    if (!item.provides?.postcard_sets && !old.length) return false;
+    const file = await env.HUB_BUNDLES.get(v4Key(item.sha256));
+    if (!file) return false;
+    const found = await Promise.all(postcardPictures(JSON.parse(await file.text())).map(async (p) => ({ ...p, sha256: await sha256Hex(p.bytes) })));
+    const known = await ledger.lookup(sb, found.map((p) => p.sha256));
+    const own = new Set(current.filter((p) => !isPostcard(p)).map((p) => p.sha256));
+    const cards = found.filter((p, i) => known.get(p.sha256) !== 'banned' && !own.has(p.sha256) && found.findIndex((q) => q.sha256 === p.sha256) === i);
+    for (const p of cards) await storePicture(env, p.sha256, p.bytes, p.info.mime);
+    await ledger.registerNovel(sb, cards.map((p) => ({ sha256: p.sha256, kind: 'image' as const, byte_size: p.bytes.length, mime: p.info.mime })), false, await isTrusted(sb, listing.creator_id));
+    if (old.length) await sb.from('v4_listing_pictures').delete().in('id', old.map((o) => o.id));
+    // One id per listing and picture, so two people looking first at once keep one row between them.
+    for (const [i, p] of cards.entries()) {
+      const h = await sha256Hex(new TextEncoder().encode(listingId + p.sha256));
+      await sb.from('v4_listing_pictures').insert({
+        id: `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`, listing_id: listingId, item_id: item.id,
+        sha256: p.sha256, mime: p.info.mime, width: p.info.width, height: p.info.height, bytes: p.bytes.length, thing_id: null,
+        caption: [p.name, p.caption].filter(Boolean).join('. ').slice(0, 500) || null, position: POSTCARDS_FROM + i, source: 'app'
+      } as never);
+    }
+    // A front that was a postcard the pack no longer shows goes back to the listing's opener.
+    if (old.some((o) => o.sha256 === listing.cover_sha256) && !cards.some((p) => p.sha256 === listing.cover_sha256)) {
+      await sb.from('v4_listings').update({ cover_sha256: current.find((p) => p.source === 'card')?.sha256 ?? null }).eq('id', listingId);
+    }
+    return cards.length > 0 || old.length > 0;
+  } catch (e) {
+    console.error('postcards failed', (e as Error).message);
+    return false;
+  }
+}
+
 export interface PictureIn { bytes: Uint8Array; mime: unknown; caption?: unknown; for?: unknown; auto?: unknown; look?: unknown; screen?: unknown }
 export type ChangeResult =
   | { ok: true; pictures: { sha256: string; state: PictureState; source: string; cover: boolean }[] }
@@ -123,9 +173,10 @@ export async function changePictures(env: HubEnv, sb: Db, viewer: Viewer, slug: 
 
   const { data: rows } = await sb.from('v4_listing_pictures').select('*').eq('listing_id', listing.id).order('position');
   const current = (rows ?? []) as (V4ListingPictureRow & { source?: string })[];
-  const removing = new Set(change.remove.filter((s) => current.some((p) => p.sha256 === s && p.source !== 'card')));
-  const keptCount = current.filter((p) => p.source !== 'card' && !removing.has(p.sha256)).length;
-  if (keptCount + change.add.length > MAX_PICTURES) return { ok: false, status: 400, message: `A listing holds up to ${MAX_PICTURES} pictures besides the store's card.` };
+  // The pack's own postcards come and go with the pack (D-126), so they are neither removed here nor counted.
+  const removing = new Set(change.remove.filter((s) => current.some((p) => p.sha256 === s && p.source !== 'card' && !isPostcard(p))));
+  const keptCount = current.filter((p) => p.source !== 'card' && !isPostcard(p) && !removing.has(p.sha256)).length;
+  if (keptCount + change.add.length > MAX_PICTURES) return { ok: false, status: 400, message: `A listing holds up to ${MAX_PICTURES} pictures besides the store's card and the pack's postcards.` };
 
   const problems: string[] = [];
   const adds: { sha256: string; bytes: Uint8Array; mime: string; width: number; height: number; caption: string | null; thing_id: string | null; auto: boolean; look: string | null; screen: string | null }[] = [];
@@ -144,7 +195,7 @@ export async function changePictures(env: HubEnv, sb: Db, viewer: Viewer, slug: 
   const trusted = await isTrusted(sb, viewer.id);
   for (const a of adds) await storePicture(env, a.sha256, a.bytes, a.mime);
   await ledger.registerNovel(sb, adds.map((a) => ({ sha256: a.sha256, kind: 'image' as const, byte_size: a.bytes.length, mime: a.mime })), false, trusted);
-  let pos = Math.max(0, ...current.map((p) => p.position)) + 1;
+  let pos = Math.max(0, ...current.filter((p) => !isPostcard(p)).map((p) => p.position)) + 1;
   for (const a of adds) {
     if (current.some((p) => p.sha256 === a.sha256 && !removing.has(p.sha256))) continue;
     await sb.from('v4_listing_pictures').insert({

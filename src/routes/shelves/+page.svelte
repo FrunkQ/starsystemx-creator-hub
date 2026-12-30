@@ -58,7 +58,7 @@
 
 {#snippet card(c: any)}
   <a class="book" href={c.href ?? `/v/${c.slug}`}>
-    <FrontCover title={c.front.title} image={c.front.image} art={c.front.art} style={screenStyle(c.coverScreen)} />
+    <FrontCover title={c.front.title} image={c.front.image} types={c.front.types} style={screenStyle(c.coverScreen)} />
     {#if c.front.line}<span class="line">{c.front.line}</span>{/if}
     <span class="foot">{c.front.foot}</span>
     {#if c.fan_setting}<span class="fan">{FAN_WORK_BADGE}: {c.fan_setting}</span>{/if}

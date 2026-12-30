@@ -10,8 +10,9 @@ import { isServed } from '$lib/server/v4';
 import { whatItHolds } from '$lib/v4/read';
 import * as audit from '$lib/server/audit';
 import { loadRequires } from '$lib/server/requires';
-import { officialCover, wholeSentences } from '$lib/v4/covers';
-import { ensureCard } from '$lib/server/pictures';
+import { frontOf, officialCover, wholeSentences } from '$lib/v4/covers';
+import { ensureCard, ensurePostcards } from '$lib/server/pictures';
+import { isPostcard, CLEAR_STAMP_BYTES } from '$lib/v4/postcards';
 
 export const load: PageServerLoad = async ({ platform, params, locals, url }) => {
   const env = platform?.env;
@@ -25,6 +26,12 @@ export const load: PageServerLoad = async ({ platform, params, locals, url }) =>
   if (!view.provisional && !view.pictures.some((p) => p.source === 'card') && await ensureCard(env, sb, view.listing.id, new URL(site.url).host)) {
     view = (await loadListing(sb, params.slug, locals.viewer, staff)) ?? view;
   }
+  // A pack published before the store read postcards gets them on first look (D-126). Never from a branch's preview
+  // copy (workers.dev): it shares the live database, so a look there would change the live store before the merge.
+  if (!url.hostname.endsWith('.workers.dev') && !view.provisional && view.newest?.id === view.listing.newest_item_id && view.newest?.provides?.postcard_sets
+    && !view.pictures.some((p) => isPostcard(p) && p.item_id === view!.newest!.id) && await ensurePostcards(env, sb, view.listing.id)) {
+    view = (await loadListing(sb, params.slug, locals.viewer, staff)) ?? view;
+  }
   const mine = locals.viewer?.id === view.listing.creator_id;
   // Versions an agent pushed for the maker say so, by the agent's name ("pushed by Tars", D-115).
   const agentIds = [...new Set(view.items.map((i) => i.pushed_by).filter((x): x is string => !!x))];
@@ -34,20 +41,22 @@ export const load: PageServerLoad = async ({ platform, params, locals, url }) =>
   const pushedBy: Record<string, string> = Object.fromEntries((agents ?? []).map((a) => [a.id, a.display_name || a.handle]));
   // Ships first, then parts, then everything else by key.
   const rank = (k: string) => (k === 'designs' ? 0 : k === 'palette' ? 1 : 2);
-  // An official pack shows the store's cover for it until its maker adds a picture of their own (D-125).
-  const ownPicture = view.pictures.some((p) => p.source !== 'card' && !p.thing_id);
-  const shipped = view.listing.kind === 'pack' && !ownPicture ? officialCover(view.listing.key) : null;
+  // THE FRONT (D-126): the picture its maker chose, then the opener, then the first clear postcard.
+  const opener = view.listing.kind === 'pack' ? officialCover(view.listing.key) : null;
+  const shown = view.pictures.filter((p) => p.state === 'shown' && p.source !== 'card' && !p.thing_id);
+  const chosen = shown.find((p) => p.sha256 === view!.listing.cover_sha256) ?? null;
+  const postcard = shown.find((p) => isPostcard(p) && p.bytes >= CLEAR_STAMP_BYTES) ?? null;
+  const frontSha = chosen?.sha256 ?? (opener ? null : postcard?.sha256 ?? null);
+  const front = frontOf({ ...(view.newest ?? {}), kind: view.listing.kind, title: view.listing.title, pack_id: view.listing.kind === 'pack' ? view.listing.key : null }, frontSha ? pictureUrl(site.url, frontSha) : null);
   const contents = [...view.contents].sort((a, b) => rank(a.key) - rank(b.key) || a.key.localeCompare(b.key) || (a.name ?? a.thing_id).localeCompare(b.name ?? b.thing_id));
   return {
     view: { ...view, contents },
     mine, staff, signedIn: !!locals.viewer, pushedBy,
     requires: view.listing.kind === 'pack' ? await loadRequires(sb, view.newest?.requires) : null,
-    shipped,
+    opener, front, frontSha,
     summary: wholeSentences(view.listing.summary),
-    cover: shipped ? site.url + shipped : view.cover ? pictureUrl(site.url, view.cover) : null,
-    coverSha: view.cover,
-    chosenCover: view.listing.cover_sha256,
-    pictures: view.pictures.map((p) => ({ ...p, url: pictureUrl(site.url, p.sha256) })),
+    cover: front.image ? new URL(front.image, site.url).href : view.cover ? pictureUrl(site.url, view.cover) : null,
+    pictures: view.pictures.map((p) => ({ ...p, postcard: isPostcard(p), url: pictureUrl(site.url, p.sha256) })),
     newestLine: view.newest ? whatItHolds(view.newest, 99) || null : null,
     served: view.items.filter((i) => isServed(i.state)).map((i) => i.slug),
     metaUrl: `${site.url}/api/v4/listing/${view.listing.slug}`,

@@ -70,7 +70,7 @@ export async function loadListing(sb: Db, slug: string, viewer: { id: string } |
   let builtOnThis: ListingView['builtOnThis'] = [];
   if (!provisional) {
     const [{ data: pics }, { data: cont }] = await Promise.all([
-      sb.from('v4_listing_pictures').select('*').eq('listing_id', listing.id).order('position').limit(20),
+      sb.from('v4_listing_pictures').select('*').eq('listing_id', listing.id).order('position').limit(60),
       newest ? sb.from('v4_contents').select('*').eq('item_id', newest.id).order('key').limit(2000) : Promise.resolve({ data: [] })
     ]);
     const all = (pics ?? []) as (V4ListingPictureRow & { source?: string })[];
