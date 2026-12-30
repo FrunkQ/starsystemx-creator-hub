@@ -21,6 +21,7 @@
 // ============================================================================================
 
 import { holdsLine, THINGS } from './holds';
+import { SUMMARY_MAX } from './covers';
 import { Gunzip } from 'fflate';
 import { aboutOf } from './packLabel';
 import { toldProvides } from './hidden';
@@ -228,7 +229,7 @@ function readPack(d: Record<string, unknown>, bytes: Uint8Array): V4Read {
     item: {
       kind: 'pack',
       title: str(about.title ?? d.title, 120) || id,
-      summary: str(about.summary ?? d.summary ?? dressing.about, 400) || null,
+      summary: str(about.summary ?? d.summary ?? dressing.about, SUMMARY_MAX) || null,
       packId: id, version, kinds: allKinds, fictional: d.fictional === true, licence, kernelRange, requires, provides,
       licenceId: licenceIdOf(licence), builtOn: builtOn.list
     }

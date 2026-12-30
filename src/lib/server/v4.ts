@@ -6,6 +6,7 @@ import type { Db, V4ItemRow } from './database.types';
 import type { HubEnv } from './db';
 import type { Viewer } from './auth';
 import { readV4, KEPT_PACK_FORMAT, type PackSummary, type CampaignSummary } from '$lib/v4/read';
+import { SUMMARY_MAX } from '$lib/v4/covers';
 import { isAdmin } from './auth';
 import { sha256Hex } from '$lib/bundle/hash';
 import * as audit from './audit';
@@ -73,7 +74,7 @@ export async function publishV4(
 
   const now = new Date().toISOString();
   const title = (opts.title ?? '').trim().slice(0, 120) || item.title;
-  const summary = (opts.summary ?? '').trim().slice(0, 400) || item.summary;
+  const summary = (opts.summary ?? '').trim().slice(0, SUMMARY_MAX) || item.summary;
   const base = {
     id: crypto.randomUUID(), creator_id: viewer.id, title, summary, sha256, byte_size: fileBytes.length,
     fan_setting: opts.fanSetting, state: 'public' as const, attestation_text_version: opts.attestationVersion,
@@ -284,7 +285,7 @@ export const isServed = (state: string) => (SERVED_STATES as readonly string[]).
 /** The only columns an owner's listing edit may write (SP15). Never the file, its hash or its size. */
 export const LISTING_COLUMNS = ['title', 'summary', 'fan_setting'] as const;
 export const TITLE_MAX = 120;
-export const SUMMARY_MAX = 400;
+export { SUMMARY_MAX };
 
 export interface ListingEdit { title?: unknown; summary?: unknown; fanSetting?: unknown }
 export type EditResult = { ok: true; changed: string[] } | { ok: false; status: number; message: string };

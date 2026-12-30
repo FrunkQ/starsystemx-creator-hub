@@ -10,6 +10,7 @@ import { isServed } from '$lib/server/v4';
 import { whatItHolds } from '$lib/v4/read';
 import * as audit from '$lib/server/audit';
 import { loadRequires } from '$lib/server/requires';
+import { officialCover, wholeSentences } from '$lib/v4/covers';
 import { ensureCard } from '$lib/server/pictures';
 
 export const load: PageServerLoad = async ({ platform, params, locals, url }) => {
@@ -33,12 +34,17 @@ export const load: PageServerLoad = async ({ platform, params, locals, url }) =>
   const pushedBy: Record<string, string> = Object.fromEntries((agents ?? []).map((a) => [a.id, a.display_name || a.handle]));
   // Ships first, then parts, then everything else by key.
   const rank = (k: string) => (k === 'designs' ? 0 : k === 'palette' ? 1 : 2);
+  // An official pack shows the store's cover for it until its maker adds a picture of their own (D-125).
+  const ownPicture = view.pictures.some((p) => p.source !== 'card' && !p.thing_id);
+  const shipped = view.listing.kind === 'pack' && !ownPicture ? officialCover(view.listing.key) : null;
   const contents = [...view.contents].sort((a, b) => rank(a.key) - rank(b.key) || a.key.localeCompare(b.key) || (a.name ?? a.thing_id).localeCompare(b.name ?? b.thing_id));
   return {
     view: { ...view, contents },
     mine, staff, signedIn: !!locals.viewer, pushedBy,
     requires: view.listing.kind === 'pack' ? await loadRequires(sb, view.newest?.requires) : null,
-    cover: view.cover ? pictureUrl(site.url, view.cover) : null,
+    shipped,
+    summary: wholeSentences(view.listing.summary),
+    cover: shipped ? site.url + shipped : view.cover ? pictureUrl(site.url, view.cover) : null,
     coverSha: view.cover,
     chosenCover: view.listing.cover_sha256,
     pictures: view.pictures.map((p) => ({ ...p, url: pictureUrl(site.url, p.sha256) })),

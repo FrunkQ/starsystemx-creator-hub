@@ -53,8 +53,10 @@
 
 <p class="crumb"><a href="/shelves">Shelves</a> › {l.kind === 'pack' ? 'Pack' : 'Campaign'}</p>
 <h1>{l.title}</h1>
-{#if l.summary}<p class="lede">{l.summary}</p>{/if}
-{#if slides.length}
+{#if data.summary}<p class="lede">{data.summary}</p>{/if}
+{#if data.shipped}
+  <div class="show"><figure class="slide on"><img src={data.shipped} alt="" /></figure></div>
+{:else if slides.length}
   <div class="show" role="region" aria-label="Pictures">
     {#each slides as p, i (p.id)}
       <figure class="slide" class:on={i === slide % slides.length}>
