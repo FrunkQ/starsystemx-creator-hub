@@ -5,7 +5,7 @@ import { error, fail } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { isStaff, whyNotContributing } from '$lib/server/auth';
 import { loadSite } from '$lib/server/site';
-import { loadListing, pictureUrl, askForRemoval, setListingShelf } from '$lib/server/listing';
+import { loadListing, pictureUrl, pagePictureUrl, askForRemoval, setListingShelf } from '$lib/server/listing';
 import { isServed } from '$lib/server/v4';
 import { whatItHolds } from '$lib/v4/read';
 import * as audit from '$lib/server/audit';
@@ -26,10 +26,11 @@ export const load: PageServerLoad = async ({ platform, params, locals, url }) =>
   if (!view.provisional && !view.pictures.some((p) => p.source === 'card') && await ensureCard(env, sb, view.listing.id, new URL(site.url).host)) {
     view = (await loadListing(sb, params.slug, locals.viewer, staff)) ?? view;
   }
-  // A pack published before the store read postcards gets them on first look (D-126). Never from a branch's preview
+  // A pack published before the store read postcards gets them on first look (D-126), and the owner's own that were
+  // left waiting are let through (D-128). Never from a branch's preview
   // copy (workers.dev): it shares the live database, so a look there would change the live store before the merge.
   if (!url.hostname.endsWith('.workers.dev') && !view.provisional && view.newest?.id === view.listing.newest_item_id && view.newest?.provides?.postcard_sets
-    && !view.pictures.some((p) => isPostcard(p) && p.item_id === view!.newest!.id) && await ensurePostcards(env, sb, view.listing.id)) {
+    && (!view.pictures.some((p) => isPostcard(p) && p.item_id === view!.newest!.id) || view.pictures.some((p) => isPostcard(p) && p.state === 'waiting')) && await ensurePostcards(env, sb, view.listing.id)) {
     view = (await loadListing(sb, params.slug, locals.viewer, staff)) ?? view;
   }
   const mine = locals.viewer?.id === view.listing.creator_id;
@@ -56,7 +57,7 @@ export const load: PageServerLoad = async ({ platform, params, locals, url }) =>
     opener, front, frontSha,
     summary: wholeSentences(view.listing.summary),
     cover: front.image ? new URL(front.image, site.url).href : view.cover ? pictureUrl(site.url, view.cover) : null,
-    pictures: view.pictures.map((p) => ({ ...p, postcard: isPostcard(p), url: pictureUrl(site.url, p.sha256) })),
+    pictures: view.pictures.map((p) => ({ ...p, postcard: isPostcard(p), url: pagePictureUrl(site.url, p) })),
     newestLine: view.newest ? whatItHolds(view.newest, 99) || null : null,
     served: view.items.filter((i) => isServed(i.state)).map((i) => i.slug),
     metaUrl: `${site.url}/api/v4/listing/${view.listing.slug}`,

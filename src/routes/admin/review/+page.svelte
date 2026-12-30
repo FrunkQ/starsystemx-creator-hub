@@ -128,7 +128,7 @@
   {cards.length} unreviewed {cards.length === 1 ? 'image' : 'images'}.
   Only novel bytes appear here - anything already approved never comes back.
 </p>
-<p class="v4-note"><strong>SSE4:</strong> SSE4 items carry no pictures, so nothing of theirs comes to this queue. An SSE4 item is moderated from its own page or its maker's Explorers page: hold, restore, remove.</p>
+<p class="v4-note"><strong>SSE4:</strong> the pictures on a pack's or campaign's page, its postcards among them, come to this queue like any other. The item itself is moderated from its own page or its maker's Explorers page: hold, restore, remove.</p>
 <p class="keys">
   <kbd>A</kbd> approve &nbsp; <kbd>R</kbd> reject: content &nbsp; <kbd>C</kbd> copyright &nbsp;
   <kbd>S</kbd> spam &nbsp; <kbd>U</kbd> undo &nbsp; <kbd>J</kbd>/<kbd>K</kbd> move

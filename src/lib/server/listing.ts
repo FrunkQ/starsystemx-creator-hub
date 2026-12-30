@@ -117,6 +117,10 @@ export async function listingSlugOf(sb: Db, item: Pick<V4ItemRow, 'kind' | 'pack
 /** Listing pictures are served by the one asset door, only once the review ledger approves them (D-111). */
 export const pictureUrl = (siteUrl: string, sha256: string) => `${siteUrl}/asset/${sha256}`;
 
+/** Where the page shows a picture from. One still waiting is refused by the public door, so its maker sees it through the private one (D-127). */
+export const pagePictureUrl = (siteUrl: string, p: { sha256: string; state: 'shown' | 'waiting' }) =>
+  p.state === 'shown' ? pictureUrl(siteUrl, p.sha256) : `/private/asset/${p.sha256}`;
+
 /** "Ask for removal": the maker files a request; removing stays the owner's alone (design section 11). */
 export async function askForRemoval(sb: Db, viewerId: string, slug: string, reason: string, itemSlug: string | null):
   Promise<{ ok: true } | { ok: false; status: number; message: string }> {
