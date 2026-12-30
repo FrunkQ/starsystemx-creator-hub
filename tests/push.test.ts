@@ -209,7 +209,8 @@ describe('the contents index (PH3)', () => {
     } } });
     const before = JSON.stringify(doc);
     const names = contentsOf(doc).map((r) => r.name);
-    expect(names.sort()).toEqual(['Base', 'Both', 'Cards', 'Ion drive', 'Loose', 'Spare']);
+    // The group itself is named (groups are listed by id since the key table of 30 Dec 2026, D-123); what it hides is not.
+    expect(names.sort()).toEqual(['Base', 'Both', 'Cards', 'Colony', 'Ion drive', 'Loose', 'Spare']);
     const read = readV4(enc(doc), 1e6);
     expect(read.ok && read.item.kind === 'pack' && read.item.provides.designs).toBe(3);
     expect(JSON.stringify(doc)).toBe(before);

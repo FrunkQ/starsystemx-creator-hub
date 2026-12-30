@@ -3211,3 +3211,15 @@ Alex, 26 Dec, of a postcard that gives an adventure away: "it does not show on e
 those out before the contents index and the counts are made, with the designs only they put down and the parts only
 those designs use, so an author marks one place and the rest follows. The bytes are never rewritten (a pack's hash is
 its identity), so this hides a thing from browsers, not from someone who opens the file.
+
+
+### D-123. The pack key table is brought up to SSE4's, and published packs gain badges (30 Dec 2026)
+
+The store's copy of SSE4's `crates/sse-pack/pack-contents.json` was 20 keys behind. Badges are worked out each time a
+page is shown, from the counts kept at upload, so a refreshed table relabels packs already published: `postcard_sets`
+and `faces` give Looks, `ftl_rules` and `galaxy_tails` Physics, `groups`, `base_design` and `base_orders` Constructs,
+`scenarios` and `flies` Setting. Nothing loses a badge. Asked whether published packs may gain badges straight away,
+Alex, 30 Dec 00:04 UTC: "yes - nothing is in production. people are using it in ALPHA... they know everything can
+change". The contents index is made at upload, so only new versions list the seven more by-id keys. A group is now
+listed by name; one marked `gm_only` still is not (D-122). The file is a straight copy (SSE4 main `553847c1`): copy
+the whole file again when SSE4's changes, never edit this one.

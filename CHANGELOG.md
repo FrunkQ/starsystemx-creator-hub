@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.89.0 - 2026-12-30
+
+**Pack badges catch up with SSE4.** The store reads what a pack is from the same table as the app, and its copy had
+fallen behind. With the table brought up to date, a pack with postcards or ship faces also shows Looks, one with
+faster-than-light rules or galaxy tails also shows Physics, one with groups or base designs shows Constructs, and
+one with mission scenarios shows Setting. This shows at once on packs already published: Sol today, Hail Mary and
+Another Bug Hunt gain Looks. No pack loses a badge. Versions published from now on also list their groups, scenarios
+and faces by name. No database change needed.
+
 ## 0.88.0 - 2026-12-27
 
 **What a pack keeps for the game master stays off its page.** A pack made in SSE4 can mark a postcard or a place "hide
