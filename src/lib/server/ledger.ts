@@ -79,6 +79,18 @@ export async function registerNovel(
 }
 
 /**
+ * Pictures already waiting that need no wait (D-128): the postcards of the owner's own packs. Only a NOVEL, unflagged
+ * hash moves, so a ban always stands, and the mark keeps them on the review page's "went out on trust" list.
+ */
+export async function releaseOnTrust(sb: Db, hashes: string[]): Promise<number> {
+  if (!hashes.length) return 0;
+  const { data, error } = await sb.from('assets').update({ review_state: 'approved', approved_on_trust: true } as never)
+    .in('sha256', hashes).eq('review_state', 'novel').eq('flagged', false).select('sha256');
+  if (error) throw new Error(`could not release the pictures: ${error.message}`);
+  return data?.length ?? 0;
+}
+
+/**
  * A picture the HUB drew (cover/generate.ts) enters the ledger already approved - docs/decisions.md
  * D-21. It is not user content: no stranger's bytes, nothing to moderate, and withholding it would
  * defeat its only purpose, which is that a map previews with a picture from the first minute.

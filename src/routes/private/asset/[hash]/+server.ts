@@ -8,7 +8,8 @@
 //                  as an admin: judging pictures is the whole of what the role was created for
 //                  (D-39), and this line said `admin` for four days after it existed, so the one
 //                  person the queue was built for could not see a single image in it (D-75).
-//   THE CREATOR  - they need to see the screenshot they just added to their own map. This leaks
+//   THE CREATOR  - they need to see the screenshot they just added to their own map, or a picture on
+//                  their own SSE4 listing that is waiting for a moderator (D-127). This leaks
 //                  nothing: they uploaded those bytes, they already have them on disk.
 //
 // One route with two branches, rather than two routes. The moment this becomes two, the rule in
@@ -63,8 +64,14 @@ export const GET: RequestHandler = async ({ params, platform, locals }) => {
   });
 };
 
-/** True when this creator owns a map that references these bytes - as a bundled asset or a screenshot. */
+/** True when this creator owns a map (a bundled asset or a screenshot) or an SSE4 listing that uses these bytes. */
 async function ownsAssetUse(sb: ReturnType<typeof db>, creatorId: string, hash: string): Promise<boolean> {
+  const { data: onListing } = await sb.from('v4_listing_pictures').select('listing_id').eq('sha256', hash).limit(50);
+  if (onListing?.length) {
+    const { data: own } = await sb.from('v4_listings').select('id').eq('creator_id', creatorId).in('id', onListing.map((p) => p.listing_id)).limit(1);
+    if (own?.length) return true;
+  }
+
   const { data: mine } = await sb.from('systems').select('id').eq('creator_id', creatorId);
   const ids = (mine ?? []).map((m) => m.id);
   if (!ids.length) return false;

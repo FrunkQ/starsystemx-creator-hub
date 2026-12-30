@@ -35,6 +35,15 @@ export async function isTrusted(sb: Db, creatorId: string): Promise<boolean> {
   return (await standingOf(sb, creatorId)).trusted;
 }
 
+/**
+ * Whether a listing is the store's own: its maker is the owner (D-128). Its POSTCARDS do not wait. A postcard's picture
+ * is data in the file, so anyone could put any picture there: every other maker's go through review like an upload.
+ */
+export async function isOurs(sb: Db, creatorId: string): Promise<boolean> {
+  const { data } = await sb.from('creators').select('role').eq('id', creatorId).maybeSingle();
+  return (data as { role?: string } | null)?.role === 'admin';
+}
+
 /** Store a checked picture's bytes under their hash (once), in the assets bucket the review page reads. */
 export async function storePicture(env: HubEnv, sha256: string, bytes: Uint8Array, mime: string): Promise<void> {
   if (!(await r2.has(env, sha256))) await r2.putAsset(env, sha256, bytes, mime);
@@ -122,7 +131,8 @@ export async function ensurePostcards(env: HubEnv, sb: Db, listingId: string): P
     if (!item || noColumn) return false;
     const current = (rows ?? []) as (V4ListingPictureRow & { source?: string })[];
     const old = current.filter(isPostcard);
-    if (old.some((p) => p.item_id === item.id)) return false;
+    const ours = await isOurs(sb, listing.creator_id);
+    if (old.some((p) => p.item_id === item.id)) return ours && (await ledger.releaseOnTrust(sb, old.map((p) => p.sha256))) > 0;
     if (!item.provides?.postcard_sets && !old.length) return false;
     const file = await env.HUB_BUNDLES.get(v4Key(item.sha256));
     if (!file) return false;
@@ -131,7 +141,8 @@ export async function ensurePostcards(env: HubEnv, sb: Db, listingId: string): P
     const own = new Set(current.filter((p) => !isPostcard(p)).map((p) => p.sha256));
     const cards = found.filter((p, i) => known.get(p.sha256) !== 'banned' && !own.has(p.sha256) && found.findIndex((q) => q.sha256 === p.sha256) === i);
     for (const p of cards) await storePicture(env, p.sha256, p.bytes, p.info.mime);
-    await ledger.registerNovel(sb, cards.map((p) => ({ sha256: p.sha256, kind: 'image' as const, byte_size: p.bytes.length, mime: p.info.mime })), false, await isTrusted(sb, listing.creator_id));
+    await ledger.registerNovel(sb, cards.map((p) => ({ sha256: p.sha256, kind: 'image' as const, byte_size: p.bytes.length, mime: p.info.mime })), false, ours || await isTrusted(sb, listing.creator_id));
+    if (ours) await ledger.releaseOnTrust(sb, cards.map((p) => p.sha256));
     if (old.length) await sb.from('v4_listing_pictures').delete().in('id', old.map((o) => o.id));
     // One id per listing and picture, so two people looking first at once keep one row between them.
     for (const [i, p] of cards.entries()) {

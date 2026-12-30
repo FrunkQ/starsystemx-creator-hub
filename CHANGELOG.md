@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.91.1 - 2026-12-30
+
+**Your own pictures no longer look broken while they wait.** On your own pack's page, a picture or postcard still
+waiting for a moderator showed as a broken image. You now see it, marked as waiting. Nobody else sees it until it is
+approved, as before (D-127).
+
+**The official packs' postcards show to everyone.** They no longer wait for a moderator. Postcards in other makers'
+packs are still checked first (D-128). No database change needed.
+
 ## 0.91.0 - 2026-12-30
 
 **A pack's picture shows what is in the pack.** Every official pack has a new cover drawn by SSE4 from the pack's own
