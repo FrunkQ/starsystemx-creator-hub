@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.89.2 - 2026-12-30
+
+**The owner's uploads are not rationed.** The daily upload limit is there to slow down someone the store does not
+know. It also stopped the store's owner after five official packs in one evening. An admin, publishing by hand or
+through their agent key, now has no daily limit (D-124). Everyone else's limit is unchanged, and every other check
+still applies to an admin. No database change needed.
+
 ## 0.89.1 - 2026-12-30
 
 **The store knows megastructures.** SSE4 gained three kinds of pack content: megastructure kinds, and the districts

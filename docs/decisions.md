@@ -3223,3 +3223,13 @@ Alex, 30 Dec 00:04 UTC: "yes - nothing is in production. people are using it in 
 change". The contents index is made at upload, so only new versions list the seven more by-id keys. A group is now
 listed by name; one marked `gm_only` still is not (D-122). The file is a straight copy (SSE4 main `553847c1`): copy
 the whole file again when SSE4's changes, never edit this one.
+
+### D-124. The daily upload allowance does not apply to an admin (30 Dec 2026)
+
+Tars's agent key published five official packs for the owner on 30 Dec and was then refused by the trusted allowance
+(five in any 24 hours), with eleven more waiting. Told of it, Alex, 30 Dec 20:39 UTC: "you can work around it - you
+are me here :)". The allowance is a brake on someone the hub does not know (D-78); the owner is not that. So
+`checkPreflight` skips the daily count when the viewer is an admin (`dailyAllowanceApplies`). An agent push arrives as
+its sponsor (D-115), so the owner's agent is covered and no other agent is. Size, account state, the cooldown and
+every later check still apply. No config row or migration: a role is already on the viewer.
+

@@ -5,10 +5,19 @@
 // suspicious patterns - is FLAGGED, not blocked, and moved to the front of the review queue (6.6).
 import type { Db } from './database.types';
 import type { Gates } from './config';
-import type { Viewer } from './auth';
+import { isAdmin, type Viewer } from './auth';
 import { standingOf } from './standing';
 
 export interface GateRefusal { code: string; message: string }
+
+/**
+ * THE DAILY ALLOWANCE IS A BRAKE ON SOMEONE THE HUB DOES NOT KNOW, never on its owner (D-124). An admin publishes
+ * the official packs, a dozen and more in one sitting when SSE4 moves, by hand or through their agent key (the
+ * viewer is then the sponsor, D-115). Every other gate still applies to them.
+ */
+export function dailyAllowanceApplies(viewer: Pick<Viewer, 'role'>): boolean {
+  return !isAdmin(viewer);
+}
 
 /** Checks that can be made before a single byte is read. */
 export async function checkPreflight(
@@ -41,7 +50,7 @@ export async function checkPreflight(
   // would otherwise burn a day's allowance by lunchtime. An update that introduces nothing new is
   // free. This is checked again after hashing; here we only refuse someone already at the ceiling
   // with a non-update.
-  if (!isUpdate) {
+  if (!isUpdate && dailyAllowanceApplies(viewer)) {
     // A TRUSTED CREATOR GETS THE ROOMIER ALLOWANCE (D-78). The ordinary limit is ONE a day, which
     // is a deliberate brake on a stranger and the wrong brake on somebody whose pictures already go
     // out without waiting - the owner asked for both halves of trust together for that reason.
