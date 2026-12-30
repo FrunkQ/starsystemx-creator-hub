@@ -3243,3 +3243,23 @@ drawing (`FrontCover.svelte`). The store's generated card (D-111) is not used on
 itself. The official covers are files in `static/covers`, not listing pictures, because the agent key may not choose a
 listing's cover (D-115) and this needed no wider key. Fan packs use only SSE4's own pictures, never a show's, film's or
 publisher's art. A pack whose id starts `fan.` says "Unofficial fan pack" on its card even when its fan setting is empty.
+
+### D-126. A listing inherits its pack's postcards, and its cover shows what is inside (30 Dec 2026)
+
+Alex, 30 Dec, of the pack image: "worked for v3 in its form but not really reflecting whats in them or giving the user
+a hint"; "icons for types of pack... maybe show the thing inside"; "store can take multiple images - just inherits a set
+of resized postcards - and the default opener and anything a user adds - any one can be picked as the front page".
+
+- **Postcards.** An SSE4 postcard carries a 640 by 640 picture of itself (`stamp`). `v4/postcards.ts` reads them from the
+  pack through `toldProvides`, so one marked `gm_only` is never read (D-122). `ensurePostcards` keeps them as listing
+  pictures of source `app` at position 1000 and on, which is how they are told from the maker's own without a database
+  change. It runs when a push is released, and on the first look at a listing published before, but not on a branch's
+  preview copy, which shares the live database. A new version replaces the set. They go through the review ledger, are
+  not counted in the maker's 13, and are not removed one by one: they come and go with the pack.
+- **The front**, in order: the picture the maker picked, the opener (the store's cover for an official pack), the first
+  postcard with enough in it, a drawing of the pack's main kind. A stamp under 2,500 bytes is an all but black square
+  and is left out.
+- **Icons** follow the "what it is" badges, from SSE4's own table. Postcards alone do not make a pack a Look.
+- The store's raster card (D-111) is now only for shared links of a pack with no picture, and for campaigns.
+- Official covers are drawn by SSE4's own craft drawer from the pack's designs, set on a plain backdrop. Another Bug
+  Hunt's is a picture taken in SSE4, brightened; Paper spacecraft, which holds figures and no models, is a drawing.

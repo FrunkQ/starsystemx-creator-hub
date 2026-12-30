@@ -4,22 +4,22 @@ import { existsSync, statSync } from 'node:fs';
 import { COVERS, firstLine, frontOf, officialCover, wholeSentences } from '../src/lib/v4/covers';
 
 describe('front covers (D-125)', () => {
-  it('every official cover names a picture that ships and is light, or a drawing', () => {
+  it('every official cover names a picture that ships and is light', () => {
     for (const [id, c] of Object.entries(COVERS)) {
-      expect(!!c.image !== !!c.art, id).toBe(true);
       expect(c.line.length, id).toBeLessThanOrEqual(110);
-      if (c.image) {
-        expect(existsSync('static' + c.image), c.image).toBe(true);
-        expect(statSync('static' + c.image).size, c.image).toBeLessThan(150 * 1024);
-      }
+      expect(existsSync('static' + c.image), c.image).toBe(true);
+      expect(statSync('static' + c.image).size, c.image).toBeLessThan(150 * 1024);
     }
   });
-  it("puts the maker's picture first, then the official cover, then a drawing", () => {
+  it("puts the maker's picture first, then the official cover, then a postcard, then a drawing", () => {
     const pack = { kind: 'pack', title: 'Longburn fleet', pack_id: 'sse.longburn-fleet' };
     expect(frontOf(pack, '/asset/x').image).toBe('/asset/x');
     expect(frontOf(pack, null).image).toBe('/covers/longburn-fleet.jpg');
     const other = frontOf({ kind: 'pack', title: 'Ada', pack_id: 'ada.ships', provides: { designs: 2 } }, null);
-    expect(other).toMatchObject({ image: null, art: 'blueprint', title: 'Ada' });
+    expect(other).toMatchObject({ image: null, title: 'Ada' });
+    expect(other.types.map((t) => t.id)).toEqual(['constructs']);
+    expect(frontOf(pack, null, '/asset/p').image).toBe('/covers/longburn-fleet.jpg');
+    expect(frontOf({ kind: 'pack', title: 'Ada', pack_id: 'ada.ships' }, null, '/asset/p').image).toBe('/asset/p');
   });
   it('a pack id that is not a cover is not one by accident', () => {
     expect(officialCover('constructor')).toBeNull();

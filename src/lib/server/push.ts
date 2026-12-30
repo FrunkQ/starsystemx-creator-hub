@@ -27,7 +27,7 @@ import { cleanSetting } from '$lib/fanWork';
 import { sha256Hex } from '$lib/bundle/hash';
 import * as audit from './audit';
 import * as ledger from './ledger';
-import { storePicture, isTrusted, stateOf, ensureCard, type PictureState } from './pictures';
+import { storePicture, isTrusted, stateOf, ensureCard, ensurePostcards, type PictureState } from './pictures';
 import {
   v4Key, packSlug, packRefusal, cleanFingerprint, linkCampaignPacks, packRow, campaignRow, isServed, ID_TAKEN, NO_TABLE,
   TITLE_MAX, SUMMARY_MAX, type Base
@@ -364,6 +364,7 @@ export async function releasePush(env: HubEnv, sb: Db, viewer: Viewer, pushId: s
   const cardScreen = cleanScreen((push?.listing as { screen?: unknown } | null)?.screen);
   for (const lid of [...new Set(out.map((o) => o.listing_id))]) {
     await ensureCard(env, sb, lid, label, lid === out[0]?.listing_id && cardScreen ? cardScreen : undefined);
+    await ensurePostcards(env, sb, lid);
   }
   const bytes = ((push?.files ?? []) as StagedFile[]).reduce((n, f) => n + (f.row?.byte_size ?? 0), 0);
   // One push counts once against the daily allowance (gates.ts reads upload_events).

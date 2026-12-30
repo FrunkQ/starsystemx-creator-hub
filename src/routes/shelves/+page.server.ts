@@ -11,6 +11,7 @@ import { V3_CONTAINS, V3_SHELF_SIZE, cleanSearch, matchesSearch } from '$lib/she
 import * as ledger from '$lib/server/ledger';
 import { loadGates } from '$lib/server/config';
 import { frontOf } from '$lib/v4/covers';
+import { POSTCARDS_FROM, CLEAR_STAMP_BYTES } from '$lib/v4/postcards';
 import { v4Shown } from '$lib/server/v4upload';
 
 export const load: PageServerLoad = async ({ platform, setHeaders, url, locals }) => {
@@ -51,6 +52,13 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url, locals }
   // The store's own card prints its title, so it is never a front cover (D-125).
   const cardShas = new Set(noScreen ? [] : ((screenRows ?? []) as { sha256: string; source: string }[]).filter((p) => p.source === 'card').map((p) => p.sha256));
   const screenOf = new Map(noScreen ? [] : ((screenRows ?? []) as { listing_id: string; sha256: string; screen: string | null; source: string }[]).map((p) => [p.listing_id + p.sha256, p.source === 'card' ? null : p.screen]));
+  // Each pack's first clear postcard (D-126), for a listing whose maker chose no front.
+  const { data: cardRows } = listingIds.length
+    ? await sb.from('v4_listing_pictures').select('listing_id, sha256').in('listing_id', listingIds).gte('position', POSTCARDS_FROM).gte('bytes', CLEAR_STAMP_BYTES).order('position').limit(1000)
+    : { data: [] };
+  const shownCards = await ledger.approvedOnly(sb, (cardRows ?? []).map((p) => p.sha256)).catch(() => new Set<string>());
+  const postcardOf = new Map<string, string>();
+  for (const p of cardRows ?? []) if (shownCards.has(p.sha256) && !postcardOf.has(p.listing_id)) postcardOf.set(p.listing_id, '/asset/' + p.sha256);
   const seen = new Set<string>();
   const rows: (V4Card & { href: string; revision?: number | null; cover: string | null; coverScreen: string | null })[] = [];
   for (const r of all) {
@@ -68,7 +76,7 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url, locals }
   const who = new Map((people ?? []).map((p) => [p.id, p.display_name ?? p.handle]));
   const cards = rows.map((r) => {
     const creator = who.get(r.creator_id) ?? null;
-    return { ...r, creator, shelf: r.kind === 'pack' ? shelfOf(r.pack_kinds) : 'campaign', front: frontOf({ ...r, creator }, r.cover) };
+    return { ...r, creator, shelf: r.kind === 'pack' ? shelfOf(r.pack_kinds) : 'campaign', front: frontOf({ ...r, creator }, r.cover, (r as { listing_id?: string | null }).listing_id ? postcardOf.get((r as { listing_id?: string | null }).listing_id!) ?? null : null) };
   });
 
   // THE "CONTAINS" FILTER (example-packs note, question 6): one row of choices, read from what the
