@@ -47,9 +47,11 @@
         "habitat_rules",
         "gas_mixes",
         "cosmology",
+        "galaxy_tails",
         "light",
         "sensing",
         "nav",
+        "ftl_rules",
         "placement",
         "time",
         "processes",
@@ -74,13 +76,16 @@
         "constructs",
         "stations",
         "station_design",
+        "base_design",
+        "base_orders",
         "station_shapes",
         "craft",
         "builds",
         "designs",
         "nav_ships",
         "recipes",
-        "examples"
+        "examples",
+        "groups"
       ]
     },
     {
@@ -117,6 +122,8 @@
         "tag_rules",
         "systems",
         "crews",
+        "scenarios",
+        "flies",
         "memorials",
         "in_memory",
         "catalogues",
@@ -160,21 +167,27 @@
         "axes",
         "atlas",
         "ship_styles",
+        "faces",
         "station_skin",
         "built_materials",
         "built_textures",
-        "holding_cards"
+        "holding_cards",
+        "postcard_sets"
       ]
     }
   ],
   "neutral": [
+    "figures",
     "about",
+    "facts",
     "credits",
+    "introduction",
+    "pages",
+    "walks",
     "notice",
     "sources",
     "contents",
-    "pages",
-    "walks"
+    "dates"
   ],
   "shelves": [
     {
@@ -210,7 +223,7 @@
     "presentation": "looks",
     "suite": "looks"
   },
-  "keys_about": "The settings key table (settings door, SD1): one row per key of provides.other (and provides.reference). rule: whole (the top pack carrying the key supplies the whole block), by_id (every pack adds; the same id twice must be identical or named in the later pack's replaces), by_value (the data sheet, value by value with replaces). physics: counts in the physics hash. read_by: kernel, screens, both or nobody. floor: the built-in pack (or built-in file) that supplies the key when no loaded pack does; a loaded pack replaces a floor value, never removes it. A key not here counts as physics and is reported when a pack carrying it loads.",
+  "keys_about": "The settings key table (settings door, SD1): one row per key of provides.other (and provides.reference). rule: whole (the top pack carrying the key supplies the whole block), by_id (every pack adds; the same id twice must be identical or named in the later pack's replaces), by_value (the data sheet, value by value with replaces). physics: counts in the physics hash. read_by: kernel, screens, both or nobody. floor: the built-in pack (or built-in file) that supplies the key when no loaded pack does; a loaded pack replaces a floor value, never removes it. A key not here counts as physics and is reported when a pack carrying it loads. refers_to (push to the store, PS2): where this key's things name other things by id, {in?: sub-family, at: path ([] every item, {} every key, * every value), to: [families]}; absent means the key goes to the store only as a whole pack, [] means its things name nothing.",
   "keys": [
     {
       "key": "about",
@@ -235,6 +248,22 @@
       "read_by": "both",
       "floor": null,
       "about": "Class axes."
+    },
+    {
+      "key": "base_design",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "both",
+      "floor": "base-ships",
+      "about": "Base design rules: who lives in a base, its walls, cover, power, rooms and purposes."
+    },
+    {
+      "key": "base_orders",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "What a pack's templates and codes ask of the base maker: a purpose, a size and what stands round it."
     },
     {
       "key": "builds",
@@ -282,7 +311,8 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-climate",
-      "about": "Climate model: bands, seasons, circulation regimes, exchange."
+      "about": "Climate model: bands, seasons, circulation regimes, exchange.",
+      "redraws": "The climate of every world without measured weather is worked out again: ice, rain and winds may move"
     },
     {
       "key": "code_sheets",
@@ -306,7 +336,8 @@
       "physics": true,
       "read_by": "both",
       "floor": "base-cosmology",
-      "about": "Cosmology: expansion, matter, the present age."
+      "about": "Cosmology: expansion, matter, the present age.",
+      "redraws": "Every generated galaxy is worked out again: its history, and what fell into it, may differ"
     },
     {
       "key": "credits",
@@ -325,12 +356,41 @@
       "about": "Crews."
     },
     {
+      "key": "dates",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Which axis the pack's dates count on (count_from: present, TP2): the ships feed refuses a history pack that does not say so."
+    },
+    {
       "key": "designs",
       "rule": "by_id",
       "physics": true,
       "read_by": "kernel",
-      "floor": null,
-      "about": "Ship, station and land structure designs (sse.design/1)."
+      "floor": "base-parts",
+      "about": "Ship, station and land structure designs (sse.design/1).",
+      "refers_to": [
+        {
+          "at": "made.build.parts[].part",
+          "to": [
+            "palette/parts"
+          ]
+        },
+        {
+          "at": "fit_out.fittings{}",
+          "to": [
+            "palette/fittings"
+          ]
+        },
+        {
+          "at": "made.of",
+          "to": [
+            "examples",
+            "nav_ships/ships"
+          ]
+        }
+      ]
     },
     {
       "key": "difficulty",
@@ -378,7 +438,39 @@
       "physics": true,
       "read_by": "screens",
       "floor": null,
-      "about": "Example ships."
+      "about": "Example ships.",
+      "refers_to": [
+        {
+          "at": "build.parts[].part",
+          "to": [
+            "palette/parts"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "faces",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Faces for craft (SF1): expressions, which feeling shows which, and which designs wear one. Looks only."
+    },
+    {
+      "key": "facts",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "both",
+      "floor": null,
+      "about": "Fact names a pack adds to the fact table (FR1): meaning, SI unit, shape and stability. A name already in the table is refused."
+    },
+    {
+      "key": "figures",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Names for the numbers people tweak (FG1): each entry's id is a figure held elsewhere in the packs (<key>/<path>), with its words, unit, usual span and what a change redraws. Words only: nothing here feeds the physics."
     },
     {
       "key": "files",
@@ -387,6 +479,32 @@
       "read_by": "screens",
       "floor": null,
       "about": "Files a pack carries."
+    },
+    {
+      "key": "flies",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "A mission scenario flown from a changed plan (MS4): the pack and scenario it comes from, its figures, and which of that pack's own flights it stands in for."
+    },
+    {
+      "key": "ftl_rules",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-nav",
+      "about": "The universe's faster-than-light rules: where a leg starts and ends, how long it takes, what calling it off does.",
+      "refers_to": []
+    },
+    {
+      "key": "galaxy_tails",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-cosmology",
+      "about": "How the tails and bridges of colliding galaxies are followed: which passes count, how fine the sheets are and when they end (GH6).",
+      "redraws": "The tails and bridges of colliding galaxies are worked out again"
     },
     {
       "key": "gas_mixes",
@@ -402,7 +520,24 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-surface/ground.json",
-      "about": "Ground character below the survey: roughness, bedforms, cracks."
+      "about": "Ground character below the survey: roughness, bedforms, cracks.",
+      "redraws": "Close-up ground is drawn again: small features may differ from what players have seen"
+    },
+    {
+      "key": "groups",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Designs put down together on the ground, each some metres from the spot chosen.",
+      "refers_to": [
+        {
+          "at": "things.design",
+          "to": [
+            "designs"
+          ]
+        }
+      ]
     },
     {
       "key": "habitat_rules",
@@ -437,12 +572,21 @@
       "about": "Intents rules may send."
     },
     {
+      "key": "introduction",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "How a pack introduces itself on the front page once it is added: what it is, how it is used, and a guided walk (sse.guide/1) that shows it on the real app. Each pack's own; read by the start sheet only."
+    },
+    {
       "key": "landforms",
       "rule": "whole",
       "physics": true,
       "read_by": "kernel",
       "floor": "base-surface/landforms.json",
-      "about": "Landform table: what features a ground makes and how often."
+      "about": "Landform table: what features a ground makes and how often.",
+      "redraws": "Features on generated ground are placed again: ones players have seen may move or go"
     },
     {
       "key": "lenses",
@@ -499,6 +643,30 @@
       "read_by": "kernel",
       "floor": "base-life",
       "about": "How life spreads over time."
+    },
+    {
+      "key": "life_living",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "How thickly plants cover the ground."
+    },
+    {
+      "key": "life_pigments",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "Pigments and the light they take."
+    },
+    {
+      "key": "life_plants",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "Shapes and sizes of a world's plants."
     },
     {
       "key": "life_sift",
@@ -602,7 +770,23 @@
       "physics": true,
       "read_by": "both",
       "floor": "base-parts",
-      "about": "Ship parts palette."
+      "about": "Ship parts palette.",
+      "refers_to": [
+        {
+          "in": "parts",
+          "at": "era",
+          "to": [
+            "palette/eras"
+          ]
+        },
+        {
+          "in": "parts",
+          "at": "engine",
+          "to": [
+            "palette/parts"
+          ]
+        }
+      ]
     },
     {
       "key": "patch_model",
@@ -653,6 +837,14 @@
       "about": "Craft studied on paper but not yet built."
     },
     {
+      "key": "real_ground",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-sol/ground/ground.json",
+      "about": "Measured ground: which real worlds have mapped heights and names, and the fill finer than the map."
+    },
+    {
       "key": "recipes",
       "rule": "by_id",
       "physics": true,
@@ -677,6 +869,14 @@
       "about": "The master data sheet, value by value (provides.reference)."
     },
     {
+      "key": "repeats",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Repeat boxes: a block run over a map, a march or a settle (RB1)."
+    },
+    {
       "key": "resources",
       "rule": "by_id",
       "physics": true,
@@ -691,6 +891,14 @@
       "read_by": "both",
       "floor": null,
       "about": "Game rolls."
+    },
+    {
+      "key": "scenarios",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Mission scenarios (sse.scenario/1): a plan by its steps, each named by the step its pack's flights carry; the screen counts the totals from those flights."
     },
     {
       "key": "schemes",
@@ -712,9 +920,9 @@
       "key": "sensors",
       "rule": "by_id",
       "physics": true,
-      "read_by": "nobody",
-      "floor": null,
-      "about": "Sensor designs."
+      "read_by": "kernel",
+      "floor": "base-parts",
+      "about": "Sensor kinds: each instrument's span and method, and a game pack's combined suites with their range band (ship_sums, SN1)."
     },
     {
       "key": "ship_design",
@@ -786,7 +994,8 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-surface",
-      "about": "Surface survey: ground, seas, ice, atlas."
+      "about": "Surface survey: ground, seas, ice, atlas.",
+      "redraws": "The ground of every generated world is worked out again: plates, craters and volcanoes may differ from what players have seen"
     },
     {
       "key": "systems",
@@ -810,7 +1019,16 @@
       "physics": true,
       "read_by": "both",
       "floor": null,
-      "about": "Tag declarations."
+      "about": "Tag declarations.",
+      "refers_to": [
+        {
+          "in": "tags",
+          "at": "group",
+          "to": [
+            "tags/groups"
+          ]
+        }
+      ]
     },
     {
       "key": "tech",
@@ -834,7 +1052,8 @@
       "physics": true,
       "read_by": "kernel",
       "floor": null,
-      "about": "Ages and clocks of stars and worlds."
+      "about": "Ages and clocks of stars and worlds.",
+      "redraws": "The ages and lives of generated stars are worked out again: when things happened may differ"
     },
     {
       "key": "tours",
@@ -898,7 +1117,8 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-weather",
-      "about": "Weather rules shared by every world."
+      "about": "Weather rules shared by every world.",
+      "redraws": "The weather already drawn for each day is worked out again"
     },
     {
       "key": "weather_aerosols",
@@ -906,7 +1126,16 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-weather",
-      "about": "Dust, haze and smoke."
+      "about": "Dust, haze and smoke.",
+      "redraws": "Dust, ash and haze already drawn are worked out again"
+    },
+    {
+      "key": "weather_blooms",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Living or made things hanging in a world's air, each in its band and its own colour, where the air holds some."
     },
     {
       "key": "weather_formations",
@@ -914,7 +1143,8 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-weather",
-      "about": "Storms and fronts on ground worlds."
+      "about": "Storms and fronts on ground worlds.",
+      "redraws": "Storms already drawn for each day are worked out again: their dates and places may differ"
     },
     {
       "key": "weather_giants",
@@ -922,7 +1152,8 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-weather",
-      "about": "Giant planets: decks, bands, storms."
+      "about": "Giant planets: decks, bands, storms.",
+      "redraws": "Giant planets' bands and storms are worked out again: their dates and places may differ"
     },
     {
       "key": "weather_zonal",

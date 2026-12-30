@@ -15,6 +15,16 @@ describe('SSE4 item badges (SP14)', () => {
   it('a physics kind is Physics even with nothing listed', () => {
     expect(ids(v4Badges({ kind: 'pack', pack_kinds: ['physics'], provides: {} }))).toContain('physics');
   });
+
+  it('reads the keys SSE4 has added since: postcards are looks, faster-than-light rules are physics (D-123)', () => {
+    const of = (provides: Record<string, number>) => ids(v4Badges({ kind: 'pack', pack_kinds: ['universe'], provides }));
+    expect(of({ postcard_sets: 2 })).toContain('looks');
+    expect(of({ faces: 1 })).toContain('looks');
+    expect(of({ ftl_rules: 1 })).toContain('physics');
+    expect(of({ groups: 1 })).toContain('constructs');
+    expect(of({ scenarios: 3 })).toContain('setting');
+    expect(of({ pages: 1, walks: 1, introduction: 1 })).toEqual(['v4', 'setting', 'free']);
+  });
   it('a universe pack with nothing named is a Setting', () => {
     expect(ids(v4Badges({ kind: 'pack', pack_kinds: ['universe'], provides: { other_thing: 1 } }))).toEqual(['v4', 'setting', 'free']);
   });
