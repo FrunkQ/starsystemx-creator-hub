@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.89.1 - 2026-12-30
+
+**The store knows megastructures.** SSE4 gained three kinds of pack content: megastructure kinds, and the districts
+and styles of their hulls. The store's copy of the table now has them (D-123), so a pack that carries megastructure
+kinds shows Constructs and one with hull styles shows Looks. No published pack carries them yet, so nothing on the
+store changes today. No database change needed.
+
 ## 0.89.0 - 2026-12-30
 
 **Pack badges catch up with SSE4.** The store reads what a pack is from the same table as the app, and its copy had
