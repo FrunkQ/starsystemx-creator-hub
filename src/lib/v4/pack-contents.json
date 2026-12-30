@@ -172,7 +172,9 @@
     "credits",
     "notice",
     "sources",
-    "contents"
+    "contents",
+    "pages",
+    "walks"
   ],
   "shelves": [
     {
@@ -587,6 +589,14 @@
       "about": "Map layers."
     },
     {
+      "key": "pages",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "A pack's own pages (sse.page/1): lists of blocks from the fixed set the app owns, drawn on About this pack. The page with id intro is its introduction: what it is and how it is used. Data only, never markup or code; each pack's own."
+    },
+    {
       "key": "palette",
       "rule": "by_id",
       "physics": true,
@@ -857,6 +867,14 @@
       "read_by": "screens",
       "floor": null,
       "about": "Words the screens use."
+    },
+    {
+      "key": "walks",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Guided walks (sse.guide/1) a pack carries for its pages to point at by id. Each pack's own; read by About this pack and the start sheet."
     },
     {
       "key": "water_zone",
