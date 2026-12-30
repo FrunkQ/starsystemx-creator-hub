@@ -10,6 +10,7 @@ import { CARD_COLUMNS, CARD_OPTIONAL, orderCards, type CardRow } from '$lib/serv
 import { V3_CONTAINS, V3_SHELF_SIZE, cleanSearch, matchesSearch } from '$lib/shelves';
 import * as ledger from '$lib/server/ledger';
 import { loadGates } from '$lib/server/config';
+import { frontOf } from '$lib/v4/covers';
 import { v4Shown } from '$lib/server/v4upload';
 
 export const load: PageServerLoad = async ({ platform, setHeaders, url, locals }) => {
@@ -47,6 +48,8 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url, locals }
   const { data: screenRows, error: noScreen } = coverShas.length
     ? await sb.from('v4_listing_pictures').select('listing_id, sha256, screen, source').in('sha256', coverShas)
     : { data: [], error: null };
+  // The store's own card prints its title, so it is never a front cover (D-125).
+  const cardShas = new Set(noScreen ? [] : ((screenRows ?? []) as { sha256: string; source: string }[]).filter((p) => p.source === 'card').map((p) => p.sha256));
   const screenOf = new Map(noScreen ? [] : ((screenRows ?? []) as { listing_id: string; sha256: string; screen: string | null; source: string }[]).map((p) => [p.listing_id + p.sha256, p.source === 'card' ? null : p.screen]));
   const seen = new Set<string>();
   const rows: (V4Card & { href: string; revision?: number | null; cover: string | null; coverScreen: string | null })[] = [];
@@ -57,13 +60,16 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url, locals }
     if (seen.has(key)) continue;
     seen.add(key);
     const href = l ? '/l/' + l.slug : r.kind === 'pack' && r.pack_id ? '/l/' + r.pack_id : '/v/' + r.slug;
-    const cover = l?.cover_sha256 && shownCovers.has(l.cover_sha256) ? '/asset/' + l.cover_sha256 : null;
+    const cover = l?.cover_sha256 && shownCovers.has(l.cover_sha256) && !cardShas.has(l.cover_sha256) ? '/asset/' + l.cover_sha256 : null;
     rows.push({ ...r, title: l?.title ?? r.title, summary: l?.summary ?? r.summary, href, cover, coverScreen: l && cover ? screenOf.get(l.id + l.cover_sha256) ?? null : null });
   }
   const ids = [...new Set(rows.map((r) => r.creator_id))];
   const { data: people } = ids.length ? await sb.from('creators').select('id, handle, display_name').in('id', ids) : { data: [] };
   const who = new Map((people ?? []).map((p) => [p.id, p.display_name ?? p.handle]));
-  const cards = rows.map((r) => ({ ...r, creator: who.get(r.creator_id) ?? null, shelf: r.kind === 'pack' ? shelfOf(r.pack_kinds) : 'campaign' }));
+  const cards = rows.map((r) => {
+    const creator = who.get(r.creator_id) ?? null;
+    return { ...r, creator, shelf: r.kind === 'pack' ? shelfOf(r.pack_kinds) : 'campaign', front: frontOf({ ...r, creator }, r.cover) };
+  });
 
   // THE "CONTAINS" FILTER (example-packs note, question 6): one row of choices, read from what the
   // listed packs actually carry, and it narrows every shelf at once. Only what is present is offered.
@@ -84,7 +90,7 @@ export const load: PageServerLoad = async ({ platform, setHeaders, url, locals }
   // ONE SEARCH FOR EVERY SHELF (SP17): titles and summaries, V4 here in the Worker (the V4 rows are
   // already in hand), V3 in the database the way Browse does it.
   const q = cleanSearch(url.searchParams.get('q'));
-  const shown = cards.filter((c) => (!contains || carried(c).has(contains.replace(/-/g, '_'))) && matchesSearch(q, c.title, c.summary));
+  const shown = cards.filter((c) => (!contains || carried(c).has(contains.replace(/-/g, '_'))) && matchesSearch(q, c.title + ' ' + c.front.title, (c.summary ?? '') + ' ' + c.front.line));
 
   // THE V3 LIBRARY AS TWO SHELVES (SP17, store packs design 9.6): "Starmaps (V3)" and "Systems (V3)",
   // read from `systems` as it is, nothing moved or rewritten. A short shelf each, most loved first,

@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { whatItHolds } from '$lib/v4/read';
+  import FrontCover from '$lib/components/FrontCover.svelte';
   import { screenStyle } from '$lib/v4/screens';
+  import { firstLine } from '$lib/v4/covers';
   import { FAN_WORK_BADGE } from '$lib/fanWork';
   import ItemBadges from '$lib/components/ItemBadges.svelte';
-  import { v4Badges, v3Badges } from '$lib/itemBadges';
+  import { v3Badges } from '$lib/itemBadges';
   let { data } = $props();
   const empty = $derived(data.shelves.every((s) => s.items.length === 0) && data.fan.length === 0 && data.v3.every((s) => s.items.length === 0));
   // Built as one string: Svelte drops the space at the start of an {#if} block, which printed
@@ -38,13 +39,15 @@
 </form>
 
 {#if data.choices.length}
+  <details class="filter" open={!!data.contains}>
+  <summary>{data.contains ? 'Showing what contains ' + data.contains.label : 'Filter by what is inside'}</summary>
   <nav class="contains" aria-label="Packs that contain">
-    <span class="lbl">Contains</span>
     <a href={qs(null)} class:on={!data.contains} data-sveltekit-noscroll>anything</a>
     {#each data.choices as ch (ch.slug)}
       <a rel="nofollow" href={qs(ch.slug)} class:on={data.contains?.slug === ch.slug} data-sveltekit-noscroll>{ch.label}{#if ch.packs} <span class="n">{ch.packs}</span>{/if}</a>
     {/each}
   </nav>
+  </details>
 {/if}
 
 {#if (data.contains || data.q) && empty}
@@ -54,15 +57,10 @@
 {/if}
 
 {#snippet card(c: any)}
-  <a class="card" href={c.href ?? `/v/${c.slug}`}>
-    {#if c.cover}<img class="thumb" src={c.cover} alt="" loading="lazy" style={screenStyle(c.coverScreen)} />{/if}
-    <span class="top"><ItemBadges badges={v4Badges(c)} /></span>
-    <strong>{c.title}</strong>
-    {#if c.summary}<span class="sum">{c.summary}</span>{/if}
-    <span class="meta">
-      {#if c.kind === 'pack'}{c.pack_id} {c.pack_version}{#if whatItHolds(c)}{' · '}{whatItHolds(c)}{/if}{:else}{#if c.revision && c.revision > 1}revision {c.revision} · {/if}{whatItHolds(c) || `${c.event_count} events`}{#if c.provides?.gm_notes} · GM notes included{/if}{/if}
-    </span>
-    <span class="meta">{c.creator ?? 'unknown'} · {c.download_count} downloads</span>
+  <a class="book" href={c.href ?? `/v/${c.slug}`}>
+    <FrontCover title={c.front.title} image={c.front.image} art={c.front.art} style={screenStyle(c.coverScreen)} />
+    {#if c.front.line}<span class="line">{c.front.line}</span>{/if}
+    <span class="foot">{c.front.foot}</span>
     {#if c.fan_setting}<span class="fan">{FAN_WORK_BADGE}: {c.fan_setting}</span>{/if}
   </a>
 {/snippet}
@@ -71,7 +69,7 @@
   <section>
     <h2>{s.title}</h2>
     <p class="blurb">{s.blurb}</p>
-    <div class="grid">{#each s.items as c (c.id)}{@render card(c)}{/each}</div>
+    <div class="grid books">{#each s.items as c (c.id)}{@render card(c)}{/each}</div>
   </section>
 {/each}
 
@@ -79,7 +77,7 @@
   <a class="card" href="/s/{c.slug}">
     <span class="top"><ItemBadges badges={v3Badges(c)} /></span>
     <strong>{c.title}</strong>
-    {#if c.blurb || c.summary}<span class="sum">{c.blurb ?? c.summary}</span>{/if}
+    {#if c.blurb || c.summary}<span class="sum">{firstLine(c.blurb ?? c.summary)}</span>{/if}
     <span class="meta">{c.kind === 'starmap' ? (c.system_count ?? 0) + ' systems · ' : ''}{c.body_count ?? 0} bodies · {c.download_count} downloads · {c.hearts_count} stars</span>
     {#if c.fan_setting}<span class="fan">{FAN_WORK_BADGE}: {c.fan_setting}</span>{/if}
   </a>
@@ -102,7 +100,7 @@
     <h2>Fan-made, unofficial</h2>
     <p class="blurb">Made by fans for settings that belong to other people. Rules, numbers and plain
       names only; always free; not affiliated with or endorsed by the owners.</p>
-    <div class="grid">{#each data.fan as c (c.id)}{@render card(c)}{/each}</div>
+    <div class="grid books">{#each data.fan as c (c.id)}{@render card(c)}{/each}</div>
   </section>
 {/if}
 
@@ -114,7 +112,6 @@
   .lede { color: var(--ink-dim); margin: 0 0 20px; max-width: 64ch; }
   section { margin: 26px 0; }
   .contains { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
-  .contains .lbl { color: var(--ink-faint); font-size: 0.85rem; margin-right: 4px; }
   .contains a { font-size: 0.88rem; padding: 2px 8px; border: 1px solid var(--edge); border-radius: var(--radius); color: var(--ink-dim); text-decoration: none; }
   .contains a:hover { border-color: var(--accent); color: var(--ink); }
   .contains a.on { background: var(--ink); color: var(--accent-ink, var(--bg)); border-color: var(--ink); }
@@ -123,6 +120,12 @@
   .blurb { color: var(--ink-faint); margin: 0 0 12px; font-size: 0.95rem; }
   .fanshelf { border-top: var(--cr-line-heavy, 1.6px) solid var(--edge); padding-top: 16px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .books { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 26px 20px; }
+  .book { display: flex; flex-direction: column; gap: 3px; color: var(--ink); text-decoration: none; min-width: 0; }
+  .book .line { margin-top: 7px; }
+  .foot { color: var(--ink-dim); font-size: 0.88rem; }
+  .filter { margin: 0 0 8px; }
+  .filter summary { cursor: pointer; padding: 8px 0; color: var(--link); width: fit-content; }
   .card { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--edge);
     border-radius: var(--radius); background: var(--panel); color: var(--ink); text-decoration: none; }
   .card:hover { border-color: var(--accent); }
@@ -130,5 +133,4 @@
   .sum { color: var(--ink-dim); font-size: 0.92rem; }
   .meta { color: var(--ink-faint); font-size: 0.85rem; font-family: var(--font-mono); overflow-wrap: anywhere; }
   .fan { font-size: 0.85rem; color: var(--ink-dim); }
-  .thumb { width: 100%; aspect-ratio: 1200 / 630; object-fit: cover; border-radius: 4px; margin-bottom: 6px; }
 </style>

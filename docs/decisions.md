@@ -3233,3 +3233,13 @@ are me here :)". The allowance is a brake on someone the hub does not know (D-78
 its sponsor (D-115), so the owner's agent is covered and no other agent is. Size, account state, the cooldown and
 every later check still apply. No config row or migration: a role is already on the viewer.
 
+
+### D-125. A listing's card is a front cover, not a description (30 Dec 2026)
+
+Alex, 30 Dec, of the Shelves page: "quite text dense. maybe we need a front cover?" A card now shows a picture with
+the name on it, one line, and its maker; ids, versions, counts, badges and downloads stay on the listing's page.
+`v4/covers.ts` chooses the picture: the one the maker chose, else the store's own cover for an official pack, else a
+drawing (`FrontCover.svelte`). The store's generated card (D-111) is not used on the shelf because it prints the title
+itself. The official covers are files in `static/covers`, not listing pictures, because the agent key may not choose a
+listing's cover (D-115) and this needed no wider key. Fan packs use only SSE4's own pictures, never a show's, film's or
+publisher's art. A pack whose id starts `fan.` says "Unofficial fan pack" on its card even when its fan setting is empty.

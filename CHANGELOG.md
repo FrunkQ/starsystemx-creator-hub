@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.90.0 - 2026-12-30
+
+**Packs have front covers.** The Shelves page was a wall of text. Each SSE4 pack and campaign is now a cover picture
+with its name on it, one line of words, and who made it. Everything else (the longer description, pack id, version,
+what it holds) is on its own page. Fourteen official packs have a picture taken in SSE4; anything without one gets a
+simple drawing. A picture you choose on your own listing always comes first. The long row of "contains" filters is
+folded behind one button (D-125).
+
+**Descriptions are no longer cut off mid-word.** They may now be 1,000 characters, up from 400. One that was cut when
+it was published ends at its last whole sentence until its next version. No database change needed.
+
 ## 0.89.2 - 2026-12-30
 
 **The owner's uploads are not rationed.** The daily upload limit is there to slow down someone the store does not

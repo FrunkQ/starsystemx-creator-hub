@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SUMMARY_MAX } from '$lib/v4/covers';
   // Upload, with the preview of what will publish (decision 1).
   //
   // OPEN since 2026-09-01. The format gate accepts bundleFormat 1, because the engine's canonical
@@ -136,7 +137,7 @@
         <legend>{v4File.what}{#if v4File.licence} · {v4File.licence}{/if}</legend>
         <p class="note">Filled in from the file. Change them if you like; the file itself is never changed.</p>
         <label>Title <input name="title" maxlength="120" bind:value={title} /></label>
-        <label>Summary <textarea name="summary" maxlength="400" rows="3" bind:value={summary}></textarea></label>
+        <label>Summary <textarea name="summary" maxlength={SUMMARY_MAX} rows="3" bind:value={summary}></textarea></label>
       </fieldset>
     {:else}
       <p class="panel notice">That looks like a Star System Explorer 4 file. Sharing those opens soon.</p>
