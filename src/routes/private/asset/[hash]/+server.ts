@@ -19,6 +19,7 @@ import { error } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import * as r2 from '$lib/server/r2';
 import { isStaff } from '$lib/server/auth';
+import { isLocked } from '$lib/server/ledger';
 
 const HEX64 = /^[0-9a-f]{64}$/;
 
@@ -48,6 +49,9 @@ export const GET: RequestHandler = async ({ params, platform, locals }) => {
   if (!isStaff(viewer) && !(await ownsAssetUse(sb, viewerId, hash))) {
     throw error(404, 'not found');
   }
+
+  // LOCKED (D-129): suspected child sexual abuse material is shown to nobody, staff and maker included.
+  if (await isLocked(sb, hash)) throw error(404, 'not found');
 
   const object = await r2.getAsset(env, hash);
   if (!object) throw error(404, 'not found');

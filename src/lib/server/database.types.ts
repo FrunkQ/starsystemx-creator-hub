@@ -88,6 +88,20 @@ export type AssetRowDb = {
   // 0039: approved on arrival because the uploader is trusted, not because anybody looked (D-78).
   // Keeps it in the review queue MARKED, which is what makes pre-approval acceptable.
   approved_on_trust?: boolean;
+  // 0057 (D-129): what Tars said on looking at it, and whether that is what let it out.
+  check_answer?: 'fine' | 'unsure' | 'stop' | null;
+  check_concern?: string | null;
+  check_reason?: string | null;
+  check_model?: string | null;
+  check_mode?: 'trial' | 'live' | null;
+  check_at?: string | null;
+  check_tries?: number;
+  check_passed?: boolean;
+  check_tokens_in?: number | null;
+  check_tokens_out?: number | null;
+  /** Suspected illegal: served to nobody, staff included, and its bytes are kept. */
+  locked_at?: string | null;
+  lock_paused?: string[];
 }
 
 export type SystemRow = {

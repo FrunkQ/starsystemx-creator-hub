@@ -12,6 +12,7 @@
 // The escalation, if evidence ever asks for it, is a perceptual hash stored ALONGSIDE the sha256
 // so near-duplicates cluster in the queue. Do not build that yet.
 import type { Db } from './database.types';
+import { tolerantSelect } from './tolerant';
 
 export type ReviewState = 'novel' | 'approved' | 'banned';
 
@@ -153,16 +154,37 @@ export async function decide(sb: Db, d: Decision): Promise<void> {
   if (error) throw new Error(`could not record decision: ${error.message}`);
 }
 
+/** What the review page reads about a picture, and the columns 0057 adds, which may not be there yet. */
+const CARD_COLUMNS = ['sha256', 'kind', 'byte_size', 'mime', 'usage_count', 'report_count', 'flagged', 'first_seen_at'] as const;
+const CHECK_COLUMNS = ['check_answer', 'check_concern', 'check_reason', 'check_at', 'locked_at'] as const;
+
+export interface QueueRow {
+  sha256: string; kind: string; byte_size: number; mime: string; usage_count: number; report_count: number;
+  flagged: boolean; first_seen_at: string;
+  check_answer?: 'fine' | 'unsure' | 'stop' | null; check_concern?: string | null; check_reason?: string | null;
+  check_at?: string | null; locked_at?: string | null;
+}
+
+/**
+ * Whether a picture is LOCKED (D-129): suspected child sexual abuse material, served to nobody. Before 0057 there
+ * is no such column and nothing is locked; any other failure throws, because "could not tell" must never be "no".
+ */
+export async function isLocked(sb: Db, hash: string): Promise<boolean> {
+  const { data, error } = await sb.from('assets').select('locked_at').eq('sha256', hash).maybeSingle();
+  if (error && error.code !== '42703') throw new Error(`lock unreadable: ${error.message}`);
+  return !!(data as { locked_at?: string | null } | null)?.locked_at;
+}
+
 /** The queue: unreviewed only, flagged first, then by how many maps are waiting (design 6.4). */
-export async function queue(sb: Db, limit = 60) {
-  const { data, error } = await sb.from('assets')
-    .select('sha256, kind, byte_size, mime, usage_count, report_count, flagged, first_seen_at')
-    .eq('review_state', 'novel')
-    .order('flagged', { ascending: false })
-    .order('report_count', { ascending: false })
-    .order('usage_count', { ascending: false })
-    .order('first_seen_at', { ascending: false })
-    .limit(limit);
+export async function queue(sb: Db, limit = 60): Promise<QueueRow[]> {
+  const { data, error } = await tolerantSelect<QueueRow[]>([...CARD_COLUMNS, ...CHECK_COLUMNS], CHECK_COLUMNS, (columns) =>
+    sb.from('assets').select(columns)
+      .eq('review_state', 'novel')
+      .order('flagged', { ascending: false })
+      .order('report_count', { ascending: false })
+      .order('usage_count', { ascending: false })
+      .order('first_seen_at', { ascending: false })
+      .limit(limit));
   if (error) throw new Error(`queue unreadable: ${error.message}`);
   return data ?? [];
 }
@@ -181,18 +203,29 @@ export async function queue(sb: Db, limit = 60) {
  * TOLERANT OF THE COLUMN BEING ABSENT: a push deploys before the owner runs 0039 (D-71), and an
  * empty pre-approved list is the correct answer until then rather than a 500 on the review page.
  */
-export async function preApproved(sb: Db, limit = 30) {
-  const { data, error } = await sb.from('assets')
-    .select('sha256, kind, byte_size, mime, usage_count, report_count, flagged, first_seen_at')
-    .eq('review_state', 'approved')
-    .eq('approved_on_trust', true)
-    .is('reviewed_by', null)
-    .order('first_seen_at', { ascending: false })
-    .limit(limit);
+export async function preApproved(sb: Db, limit = 30): Promise<QueueRow[]> {
+  const { data, error } = await tolerantSelect<QueueRow[]>([...CARD_COLUMNS, ...CHECK_COLUMNS], CHECK_COLUMNS, (columns) =>
+    sb.from('assets').select(columns)
+      .eq('review_state', 'approved')
+      .eq('approved_on_trust', true)
+      .is('reviewed_by', null)
+      // One Tars was unsure about comes first (D-129): it is out, and it is the one to look at.
+      .order('flagged', { ascending: false })
+      .order('first_seen_at', { ascending: false })
+      .limit(limit));
   if (error) {
     // Before 0039 the column does not exist and this is not an error worth showing anybody.
     console.warn('pre-approved list unavailable: ' + error.message);
     return [];
   }
   return data ?? [];
+}
+
+/** Pictures out on Tars's word alone and not yet looked at by a person (D-129). Empty before 0057. */
+export async function passedByTars(sb: Db, limit = 30): Promise<QueueRow[]> {
+  const { data, error } = await sb.from('assets').select([...CARD_COLUMNS, ...CHECK_COLUMNS].join(', '))
+    .eq('review_state', 'approved').eq('check_passed', true).is('reviewed_by', null)
+    .order('check_at', { ascending: false }).limit(limit);
+  if (error) return [];
+  return (data ?? []) as unknown as QueueRow[];
 }

@@ -3282,3 +3282,31 @@ listing whose maker is the owner (the `admin` role, which covers what the owner'
 arrival, and those already waiting are let through the next time the pack's page is opened. They carry the D-78 mark, so
 they are still on the review page with Withdraw, and a ban always stands. Pictures the owner uploads by hand are
 unchanged, a trusted maker's follow D-78 as before, and every other maker's postcards wait.
+
+### D-129. Tars looks at uploaded pictures first; a trial comes before he may let one out (31 Dec 2026)
+
+Alex, 30 Dec 23:40 UTC: "someone could make a nasty postcard so they do need checked. Maybe put an LLM in to do a first
+pass for anything dodgy and refer to me if needed. Tars?"; 23:50, on a card: "Yes, check at upload", with a 50-picture
+trial where he still decides, his own Anthropic key and a spending limit.
+
+- **When.** On the Worker's fifteen-minute clock, after the outbox, four pictures a pass (`server/pictureCheck.ts`). Not
+  inside the upload: that would make a maker wait on somebody else's service, and every upload route would need it.
+- **What he may do.** Say fine, unsure or stop. He has no tools. Code decides what an answer does, and anything but a
+  clear "fine" leaves the picture hidden: no key, no credit, no reply, a refusal, a broken answer. Words in the picture
+  and its captions are a stranger's: sent as data, judged, never followed.
+- **What he is not asked about.** 3D models. Moving pictures, since Claude sees only the first frame. Files that are not
+  what they say. Very large ones. The last three go to a person. The owner's own postcards are skipped (D-128).
+- **`picture_check`** is "trial" when 0057 runs. Only the exact word "live" lets a picture out. A missing row is off. The
+  trial stops at 50, and never more than 100 a day.
+- **Trust (D-78) is unchanged.** A trusted maker's pictures still show at once. Once live, one he is unsure about goes
+  to the top of the "went out on trust" list and counts in the mail.
+- **Stop** is for suspected child sexual abuse material only, and acts in the trial too. The picture is locked before
+  anything else: served to nobody, staff and maker included, and its bytes never deleted, because a report must be able
+  to point at them. The maker's account is paused. The mail to the owner says only that something serious is waiting.
+  Lifting the lock sends the picture to the ordinary queue, not to the public, and gives the account back.
+- **Not covered.** A pack's own file still carries its postcards. A refused or locked postcard stays in the file until
+  the pack is held or removed. He does not hold packs: the page tells the owner to.
+- **Not covered.** A verdict follows exact bytes (6.1), so an approved picture put up again with a new caption is not
+  looked at again.
+- **No fallback model.** A refusal here is an answer (leave it to a person), so asking a second model would defeat it.
+- The review page folds his answer away during the trial, so that it does not steer the decision it is compared with.

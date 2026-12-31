@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.92.0 - 2026-12-31
+
+**Tars can look at uploaded pictures first, starting with a trial.** Every fifteen minutes he looks at new pictures and
+says whether each is fine or one for the owner. For the first 50 his answer is only recorded: every picture still waits
+for a person, and the review page shows how often he agreed. He starts letting pictures out only when the owner
+switches that on (D-129).
+
+**A picture that may show child sexual abuse is locked at once.** Nobody can open it, the account that sent it is
+paused, and the review page says what to do. The owner can lift the lock if it is a mistake.
+
+**The review page says who sent an SSE4 picture, which pack it is on and its caption.** It used to know this only for
+maps.
+
+Needs database change 0057 and an Anthropic key. Until both are in place nothing changes.
+
 ## 0.91.1 - 2026-12-30
 
 **Your own pictures no longer look broken while they wait.** On your own pack's page, a picture or postcard still

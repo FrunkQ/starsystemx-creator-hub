@@ -40,6 +40,12 @@ export interface HubEnv {
    */
   RESEND_API_KEY?: string;
   /**
+   * Tars's look at uploaded pictures (D-129, server/pictureCheck.ts). A SECRET, like the mail key, from an
+   * Anthropic account used for nothing else. `wrangler secret put ANTHROPIC_API_KEY`. Absent = no picture is
+   * looked at and every one waits for a moderator, as before.
+   */
+  ANTHROPIC_API_KEY?: string;
+  /**
    * Per-address request allowance (D-95, wrangler.toml `[[ratelimits]]`). Optional: without it the
    * hub simply does not rate limit.
    */
