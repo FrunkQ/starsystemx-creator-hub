@@ -3309,4 +3309,5 @@ trial where he still decides, his own Anthropic key and a spending limit.
 - **Not covered.** A verdict follows exact bytes (6.1), so an approved picture put up again with a new caption is not
   looked at again.
 - **No fallback model.** A refusal here is an answer (leave it to a person), so asking a second model would defeat it.
+- The terms say so. Alex approved the line on a card, 31 Dec 00:13 UTC, before any picture was sent.
 - The review page folds his answer away during the trial, so that it does not steer the decision it is compared with.
