@@ -8,7 +8,7 @@ import { json, error } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import * as ledger from '$lib/server/ledger';
 import * as audit from '$lib/server/audit';
-import { isStaff } from '$lib/server/auth';
+import { isStaff, isAdmin } from '$lib/server/auth';
 
 export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const env = platform?.env;
@@ -28,6 +28,10 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   }
 
   const sb = db(env);
+  // A LOCKED picture (D-129) is the owner's alone, and cannot be approved unseen: lift the lock first.
+  if (await ledger.isLocked(sb, hash) && (!isAdmin(locals.viewer) || verdict === 'approved')) {
+    return json({ ok: false, message: 'This picture is locked.' }, { status: 409 });
+  }
   await ledger.decide(sb, {
     hash,
     verdict,

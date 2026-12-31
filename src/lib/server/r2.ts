@@ -10,6 +10,7 @@
 //   3. immutability: a content hash never needs invalidation, so far-future caching is safe
 import type { HubEnv } from './db';
 import type { Db } from './database.types';
+import { isLocked } from './ledger';
 
 /** Objects are keyed by hash alone. No user prefix - that would defeat cross-user dedup. */
 export const assetKey = (sha256: string) => `sha256/${sha256}`;
@@ -80,6 +81,8 @@ export async function deleteIfUnreferenced(env: HubEnv, sb: Db, sha256: string):
   const { data, error } = await sb.rpc('asset_refcount', { p_sha256: sha256 });
   if (error) throw new Error(`refcount failed: ${error.message}`);
   if ((data ?? 0) > 0) return false;
+  // A locked picture is evidence (D-129): its uploader closing their account must not destroy it.
+  if (await isLocked(sb, sha256)) return false;
   await env.HUB_ASSETS.delete(assetKey(sha256));
   return true;
 }

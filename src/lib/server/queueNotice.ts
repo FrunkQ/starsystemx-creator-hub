@@ -36,14 +36,31 @@ export interface Waiting {
 }
 
 /** What has been waiting long enough to be worth telling somebody about. */
-export async function waitingWork(sb: Db): Promise<Waiting> {
+export async function waitingWork(sb: Db, tarsPasses = false): Promise<Waiting> {
   const since = new Date(Date.now() - SETTLE_MINUTES * 60_000).toISOString();
   const [pictures, tags, reports] = await Promise.all([
-    count(sb, 'assets', (q: any) => q.eq('review_state', 'novel').lt('first_seen_at', since)),
+    tarsPasses ? referredPictures(sb, since) : count(sb, 'assets', (q: any) => q.eq('review_state', 'novel').lt('first_seen_at', since)),
     count(sb, 'tag_proposals', (q: any) => q.eq('state', 'pending').lt('created_at', since)),
     count(sb, 'reports', (q: any) => q.eq('state', 'open').lt('created_at', since))
   ]);
   return { pictures, tags, reports };
+}
+
+/** Two hours without an answer from Tars and a picture is a person's to look at. */
+const UNANSWERED_HOURS = 2;
+
+/**
+ * Once Tars passes pictures (D-129), only what he leaves is work: what he was not sure of, what he has not answered
+ * in two hours (no key, no credit, no reply), 3D models, and a trusted maker's picture he was unsure about.
+ */
+async function referredPictures(sb: Db, since: string): Promise<number> {
+  const late = new Date(Date.now() - UNANSWERED_HOURS * 36e5).toISOString();
+  const [left, out] = await Promise.all([
+    count(sb, 'assets', (q: any) => q.eq('review_state', 'novel').lt('first_seen_at', since)
+      .or(`check_at.not.is.null,kind.eq.model,first_seen_at.lt."${late}"`)),
+    count(sb, 'assets', (q: any) => q.eq('review_state', 'approved').eq('approved_on_trust', true).is('reviewed_by', null).eq('flagged', true))
+  ]);
+  return left + out;
 }
 
 async function count(sb: Db, table: string, where: (q: any) => any): Promise<number> {
@@ -97,7 +114,7 @@ export async function queueNotice(
     }
     const to = await adminAddresses(sb, gates);
     if (!to.length) return { sent: false, reason: 'there is no admin address to write to' };
-    const waiting = await waitingWork(sb);
+    const waiting = await waitingWork(sb, gates.picture_check === 'live');
     if (!waiting.pictures && !waiting.tags && !waiting.reports) {
       return { sent: false, reason: 'nothing is waiting' };
     }

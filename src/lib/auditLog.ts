@@ -32,6 +32,11 @@ const LABELS: Record<string, { verb: string; group: ActionGroup }> = {
   'asset.approve': { verb: 'approved a picture', group: 'Moderation' },
   'asset.ban': { verb: 'banned a picture', group: 'Moderation' },
   'asset.undo': { verb: 'put a picture back in the queue', group: 'Moderation' },
+  // Tars's look (D-129). No actor: the log says it was the hub, and these say it was Tars.
+  'asset.tars-pass': { verb: '(Tars) let a picture out', group: 'Moderation' },
+  'asset.tars-refer': { verb: '(Tars) left a picture for a person', group: 'Moderation' },
+  'asset.tars-lock': { verb: '(Tars) locked a picture', group: 'Moderation' },
+  'asset.unlock': { verb: 'lifted the lock on a picture', group: 'Moderation' },
   // Comments
   'comment.remove': { verb: 'removed a comment', group: 'Moderation' },
   'comment.restore': { verb: 'restored a comment', group: 'Moderation' },

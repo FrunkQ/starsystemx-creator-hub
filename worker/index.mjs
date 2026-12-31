@@ -30,6 +30,8 @@ export default {
   async scheduled(event, env, ctx) {
     // Every firing drains the outbox; the weekly firing also takes the backup.
     await call('/api/admin/outbox', env, ctx);
+    // After the outbox, never before: it waits on somebody else's service, and the mail must not (D-129).
+    await call('/api/admin/picture-check', env, ctx);
     if (event.cron.startsWith('0 3')) await call('/api/admin/backup', env, ctx);
   }
 };

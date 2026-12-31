@@ -107,9 +107,35 @@ cost nothing (`gates.ts` `shouldFlag`):
 **A flagged upload is never blocked. It is moved to the front of the queue.** Same philosophy as
 everything else here: never stop the funnel, just look sooner.
 
-Cloudflare Workers AI image classification is worth **evaluating** later as a queue-*reordering*
-pre-filter only — never an automatic reject. Cost and accuracy at this volume are unknown and should
-be measured before anything depends on it. **Out of scope for launch.**
+---
+
+## Tars looks first (D-129)
+
+Every fifteen minutes Tars (Claude, asked by the store) looks at pictures nobody has looked at. `picture_check` on the
+Gates page says what his answer does:
+
+| value | what happens |
+|---|---|
+| `"off"` | nothing is looked at |
+| `"trial"` | his answer is recorded; every picture still waits for a person. Stops at `picture_check_trial_size` |
+| `"live"` | pictures he is sure about go out and are listed under "Passed by Tars", with Take down. The rest wait |
+
+**Turning it on:** run `0057_picture_check.sql`, then add the Worker secret `ANTHROPIC_API_KEY` in Cloudflare. Use an
+Anthropic account made for this alone, with a monthly spending limit. With either missing, nothing changes. **Turning it
+off:** set the gate to `"off"`, or delete the key.
+
+### If he locks a picture
+
+He does this only when a picture may show child sexual abuse. He can be wrong.
+
+1. Do not try to open it, copy it or send it to anyone, including Claude.
+2. Report it to the National Crime Agency through its reporting portal for providers. Ofcom's page "Duty to report child
+   sexual exploitation and abuse content" says how and how fast; the duty began on 7 April 2026. **Register with the
+   portal before you need it**: a provider has to be registered to report. If a child is in danger now, call 999.
+3. Give the file id, the time, and the account, all shown on the review page. Keep the report's reference number.
+4. If it is a pack's postcard, hold the pack from its page: the pack's own file still carries the picture.
+5. Do not delete the pack, the account or the file. Providers must keep the content and the account's details for a
+   year after reporting.
 
 ---
 

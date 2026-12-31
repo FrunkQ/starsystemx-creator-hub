@@ -151,6 +151,11 @@ export interface Gates {
   priority_debug_files_per_user_per_day: number;
   debug_user_max_bytes: number;
   trusted_debug_user_max_bytes: number;
+
+  // TARS LOOKS AT UPLOADED PICTURES FIRST (0057, D-129). Only the exact word "live" lets a picture out on his word.
+  picture_check: 'off' | 'trial' | 'live';
+  picture_check_trial_size: number;
+  picture_check_per_day: number;
 }
 
 // Used only when a key is absent from the table - a missing row must never mean "no limit".
@@ -245,7 +250,12 @@ export const GATE_FALLBACKS: Gates = {
   trusted_debug_files_per_user_per_day: 10,
   priority_debug_files_per_user_per_day: 20,
   debug_user_max_bytes: 25 * 1024 * 1024,
-  trusted_debug_user_max_bytes: 100 * 1024 * 1024
+  trusted_debug_user_max_bytes: 100 * 1024 * 1024,
+
+  // A missing row is OFF: nothing is looked at, and nothing goes out, until 0057 has run.
+  picture_check: 'off',
+  picture_check_trial_size: 50,
+  picture_check_per_day: 100
 };
 
 /**
