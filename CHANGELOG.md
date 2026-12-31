@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.92.2 - 2026-12-31
+
+**Paper spacecraft has a new front cover.** It shows four of the pack's own ships in 3D, in place of the drawing made
+before they existed, and the line on its card says what the pack is for: realistic engines to fit to your ships.
+
 ## 0.92.1 - 2026-12-31
 
 **The terms say that an AI looks at uploaded pictures.** Claude, made by Anthropic, helps spot pictures that should not

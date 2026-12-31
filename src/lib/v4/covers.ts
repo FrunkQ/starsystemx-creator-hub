@@ -28,7 +28,7 @@ export const COVERS: Readonly<Record<string, ShelfCover>> = {
   'fan.starship-to-mars': { title: 'Starship to Mars', line: 'The published plan for Mars, flown launch by launch to a crew home in 2033.', image: '/covers/starship-to-mars.jpg' },
   'fan.starship-to-mars-craft': { title: 'Starship to Mars: craft', line: 'Tankers, landers, a depot and a Mars base that makes its own fuel.', image: '/covers/starship-to-mars-craft.jpg' },
   'sse.starship-parts': { title: 'Starship parts', line: 'Drives, radiators, reactors and hulls for working ships of the fusion age.', image: '/covers/starship-parts.jpg' },
-  'sse.paper-spacecraft': { title: 'Paper spacecraft', line: 'Ships that were designed in detail and never built, from Orion to Discovery II.', image: '/covers/paper-spacecraft.jpg' },
+  'sse.paper-spacecraft': { title: 'Paper spacecraft', line: 'Realistic engines for your ships, from nuclear rockets to fusion, and seven to start from.', image: '/covers/paper-spacecraft.jpg' },
   'fan.blakes-7': { title: 'Blake’s 7: the Liberator', line: 'The Liberator, built from Shipyard parts, with her star drive.', image: '/covers/blakes-7.jpg' },
   'fan.ships-with-faces': { title: 'Ships with faces', line: 'Eyes on your ships, and faces that follow what is really happening to them.', image: '/covers/ships-with-faces.jpg' },
   'fan.space-quotes': { title: 'Space quotes', line: 'Fifty-one lines from films, songs, games and books for your held screens.', image: '/covers/space-quotes.jpg' },
