@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.92.1 - 2026-12-31
+
+**The terms say that an AI looks at uploaded pictures.** Claude, made by Anthropic, helps spot pictures that should not
+be here, and a person can overrule it (D-129).
+
 ## 0.92.0 - 2026-12-31
 
 **Tars can look at uploaded pictures first, starting with a trial.** Every fifteen minutes he looks at new pictures and

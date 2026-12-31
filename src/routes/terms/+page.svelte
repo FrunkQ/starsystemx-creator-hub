@@ -10,7 +10,7 @@
   //     page, dated", so that date IS the mechanism. Change the text, change the date.
   import TakedownAddress from '$lib/components/TakedownAddress.svelte';
 
-  const LAST_UPDATED = '28 August 2026';
+  const LAST_UPDATED = '31 December 2026';
 </script>
 
 <svelte:head>
@@ -82,6 +82,10 @@
     This is a place for star maps, not a file host. No pornography or sexual content, no real-world
     hate, no malware, no doxxing, nothing illegal, and no using the hub as generic storage for things
     that are not playable content. Celestial bodies are not nude.
+  </p>
+  <p>
+    An AI (Claude, made by Anthropic) looks at pictures you upload, to help us spot ones that should
+    not be here. A person can overrule it.
   </p>
 
   <h2>We can remove things and people, and we do not owe a debate</h2>
