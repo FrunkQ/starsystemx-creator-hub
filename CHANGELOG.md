@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.92.4 - 2027-01-01
+
+**The Saturn V has its top back.** The covers of History of spaceflight and Space centres showed the Moon rocket without
+its lander adapter, Apollo and escape tower. Both are drawn again with the whole rocket. On the History cover, four other
+launchers that were shown empty now carry a spacecraft or a nose cone: Sputnik's, Gemini's Titan II, Falcon 9 and Long March 5B.
+
 ## 0.92.3 - 2027-01-01
 
 **A front cover for Solar System highlights.** The new official pack asks thirteen questions about places near home, and
