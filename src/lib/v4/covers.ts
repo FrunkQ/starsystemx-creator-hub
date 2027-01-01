@@ -16,6 +16,7 @@ export interface ShelfCover { title: string; line: string; image: string }
 
 export const COVERS: Readonly<Record<string, ShelfCover>> = {
   'sse.sol-today': { title: 'History of spaceflight', line: 'Every launch, station and landing since Sputnik, flying on its real date.', image: '/covers/sol-today.jpg' },
+  'sse.sol-highlights': { title: 'Solar System highlights', line: 'Thirteen questions, from the tallest mountain to the double sunrise. Go and see.', image: '/covers/sol-highlights.jpg' },
   'sse.space-centres': { title: 'Space centres', line: 'The real launch sites, each building standing from the day it was built.', image: '/covers/space-centres.jpg' },
   'sse.spaceflight-parts': { title: 'Spaceflight craft', line: 'Every real rocket and spacecraft since 1957, ready to open and take apart.', image: '/covers/spaceflight-parts.jpg' },
   'fan.for-all-mankind': { title: 'For All Mankind', line: 'The space race that never stopped, on any day from 1969 to 2012.', image: '/covers/for-all-mankind.jpg' },

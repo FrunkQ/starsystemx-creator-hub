@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.92.3 - 2027-01-01
+
+**A front cover for Solar System highlights.** The new official pack asks thirteen questions about places near home, and
+its cover shows eight of the postcards that answer them.
+
 ## 0.92.2 - 2026-12-31
 
 **Paper spacecraft has a new front cover.** It shows four of the pack's own ships in 3D, in place of the drawing made
