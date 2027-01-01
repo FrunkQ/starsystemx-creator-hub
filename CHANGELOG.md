@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.92.5 - 2027-01-01
+
+**Blake's 7 is called Blake's 7.** The fan pack's front cover still said "the Liberator" from when she was its only ship.
+The cover has the pack's own name now, and a new picture of all five designs, with the Liberator as she is today.
+
 ## 0.92.4 - 2027-01-01
 
 **The Saturn V has its top back.** The covers of History of spaceflight and Space centres showed the Moon rocket without
