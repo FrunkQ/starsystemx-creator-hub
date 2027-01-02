@@ -3329,3 +3329,4 @@ between 4 and 4.1"). The app already sent a "what changed" line with every push;
 - **Withdrawn** means no version is left on the shelf. The file is still served (D-106), so the app says so and changes nothing.
 - **The goes list gains `export.runs`**, the same line as SSE4's own copy: how each grown system formed, packed like its events.
   Without it a published campaign still opens and forms those systems again.
+- The pack key table is SSE4's as it is today: it gains `base_vehicles`, used only to label what a pack holds.

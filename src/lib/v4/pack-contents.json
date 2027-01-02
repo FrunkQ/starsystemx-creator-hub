@@ -79,6 +79,7 @@
         "built_forms",
         "base_design",
         "base_orders",
+        "base_vehicles",
         "station_shapes",
         "craft",
         "builds",
@@ -267,6 +268,14 @@
       "read_by": "screens",
       "floor": null,
       "about": "What a pack's templates and codes ask of the base maker: a purpose, a size and what stands round it."
+    },
+    {
+      "key": "base_vehicles",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Vehicles a base may park, each by its design: the jobs it does, the look of base it goes with and where it is of use."
     },
     {
       "key": "builds",
