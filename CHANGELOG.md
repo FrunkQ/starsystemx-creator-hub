@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.93.0 - 2027-01-02
+
+**Each version of a pack can say what changed in it.** The line its maker writes when they publish now shows beside that
+version on the pack's page, and SSE4 shows it to people who have an older one. Versions already here say nothing until
+their maker publishes the next (D-130; needs migration 0058).
+
+**The store can answer "what is new" in one go.** SSE4 asks for the newest version of every pack and compares the list on
+your own device, so Explorers is never told which packs you have.
+
 ## 0.92.5 - 2027-01-01
 
 **Blake's 7 is called Blake's 7.** The fan pack's front cover still said "the Liberator" from when she was its only ship.

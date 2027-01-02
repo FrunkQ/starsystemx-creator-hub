@@ -3311,3 +3311,21 @@ trial where he still decides, his own Anthropic key and a spending limit.
 - **No fallback model.** A refusal here is an answer (leave it to a person), so asking a second model would defeat it.
 - The terms say so. Alex approved the line on a card, 31 Dec 00:13 UTC, before any picture was sent.
 - The review page folds his answer away during the trial, so that it does not steer the decision it is compared with.
+
+### D-130. What changed is kept with each version, and "what is new" is one list for everybody (2 Jan 2027)
+
+For SSE4's updates of packs people already have (its item D2, in 4.0 on Alex's word of 1 Jan: "I agree with your phasing
+between 4 and 4.1"). The app already sent a "what changed" line with every push; the store checked it and showed it to nobody.
+
+- **Kept in `v4_items.what_changed`** (0058, one added nullable column). The words on the Publish sheet count for the file
+  pushed first; any other pack uses its own `about.changes`. A campaign's revision keeps its line too. Nothing already
+  published is changed: old versions have no line, and the app says the maker did not say.
+- **Until 0058 runs** everything works as before and the line is not kept: a release ignores a field the table lacks, a web
+  upload drops it (`tolerant.ts`), and reads take whole rows.
+- **`GET /api/v4?kind=pack&newest=1`** gives the newest public version of every pack, its line, and the ids of packs wholly
+  off the shelf. It is the whole list, the same for everyone, so what someone has never leaves their device. Asking by name
+  was turned down for that reason. It is a word on the old address, not a new one, so the app works with a store that does
+  not know it yet: that store answers page by page and the app reads that.
+- **Withdrawn** means no version is left on the shelf. The file is still served (D-106), so the app says so and changes nothing.
+- **The goes list gains `export.runs`**, the same line as SSE4's own copy: how each grown system formed, packed like its events.
+  Without it a published campaign still opens and forms those systems again.

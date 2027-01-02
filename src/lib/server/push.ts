@@ -39,6 +39,9 @@ export const PUSH_DAYS = 7;
 
 /** `holds`: what the file holds as SSE4 counted it, `{thing: count}` (holds.ts, D-113). */
 export interface PushFileIn { name: string; bytes: Uint8Array; fingerprint: string | null; holds?: unknown; sketch?: unknown }
+/** The most of a "what changed" line that is kept, in characters. */
+const CHANGED_MAX = 300;
+
 export interface PushListingIn { title?: unknown; summary?: unknown; licence?: unknown; fanSetting?: unknown; whatChanged?: unknown; screen?: unknown }
 export interface PushPictureIn { bytes: Uint8Array; mime: unknown; for?: unknown; caption?: unknown; cover?: unknown; file?: unknown; auto?: unknown; look?: unknown; screen?: unknown }
 
@@ -142,7 +145,7 @@ export async function stagePush(
 
   const listingIn = {
     title: clean(input.listing.title, TITLE_MAX), summary: clean(input.listing.summary, SUMMARY_MAX),
-    licence: clean(input.listing.licence, 60), fan: cleanSetting(input.listing.fanSetting), whatChanged: clean(input.listing.whatChanged, 300),
+    licence: clean(input.listing.licence, 60), fan: cleanSetting(input.listing.fanSetting), whatChanged: clean(input.listing.whatChanged, CHANGED_MAX),
     // The screen the store's card is drawn on (D-113): night, amber, mono or green; left out keeps the card's.
     screen: cleanScreen(input.listing.screen)
   };
@@ -181,6 +184,8 @@ export async function stagePush(
       attestation_text_version: input.attestationVersion, attested_at: now, created_at: now, updated_at: now
     };
     let fingerprint: string | null = null;
+    // What changed (D-130): the sheet's words for the file pushed first, else the pack's own (`about.changes`).
+    let changed = first ? listingIn.whatChanged : null;
     const holds = cleanHolds(x.f.holds);
     const sketch = item.kind === 'campaign' ? cleanSketch(x.f.sketch) : null;
     let licenceId: LicenceTerms | null;
@@ -204,6 +209,7 @@ export async function stagePush(
       contents = contentsOf(doc);
       const about = aboutOf(doc);
       base.fan_setting = (first && listingIn.fan) || cleanSetting(about.fan_setting);
+      changed = changed || clean(about.changes, CHANGED_MAX) || null;
       for (const r of item.requires) {
         if (r.id.startsWith('sse.') || read.some((y) => y.item?.kind === 'pack' && y.item.packId === r.id)) continue;
         const { data } = await sb.from('v4_items').select('id').eq('kind', 'pack').eq('pack_id', r.id).limit(1);
@@ -260,7 +266,7 @@ export async function stagePush(
     const row = item.kind === 'pack' ? packRow(item, base, out.slug!) : campaignRow(item, base, out.slug!);
     staged[x.index] = {
       name: out.name, listing, contents,
-      row: { ...row, ...(fingerprint ? { pack_fingerprint: fingerprint } : {}), ...(viewer.agent ? { pushed_by: viewer.agent.id } : {}), ...(holds ? { holds } : {}), ...(sketch ? { sketch } : {}), licence_id: licenceId, built_on: item.builtOn },
+      row: { ...row, ...(fingerprint ? { pack_fingerprint: fingerprint } : {}), ...(viewer.agent ? { pushed_by: viewer.agent.id } : {}), ...(changed ? { what_changed: changed } : {}), ...(holds ? { holds } : {}), ...(sketch ? { sketch } : {}), licence_id: licenceId, built_on: item.builtOn },
       preview: out
     };
     allContents[x.index] = contents;

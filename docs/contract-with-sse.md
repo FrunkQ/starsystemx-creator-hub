@@ -253,6 +253,11 @@ Public, no account, CORS open, like the V3 download.
   `programs`, `overlays`, `sensors`... see `CONTAINS` in `src/lib/v4/read.ts`), and each item
   carries `contains: [{slug, label, count}]`. Every item has `generation: "v4"`; `/api/maps` now says
   `generation: "v3"` on every map.
+- `GET /api/v4?kind=pack&newest=1` (D-130) is the newest public version of every pack in one answer:
+  `newest: true`, `items` (each with `pack_id, pack_version, slug, title, summary, licence, requires, sha256,
+  byte_size, creator, metaUrl` and `changes`, what its maker said changed, or null) and `withdrawn` (ids of
+  packs with nothing left on the shelf). A store that answers without `newest: true` has ignored the word:
+  read its pages. SSE4 compares the list on the device and never asks by name.
 - `GET /api/v4/<slug>` is one item's listing: `kind`; `pack {id, version, kinds, fictional, licence,
   kernelRange, requires, provides}` or `campaign {root, stateHash, events, stack}`; `sha256` of the
   file's bytes; `fanWork` (the D-61 statement, or null); `creator`; and

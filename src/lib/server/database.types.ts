@@ -591,6 +591,8 @@ export type V4ItemRow = {
   push_id?: string | null;
   /** 0052 (D-115): the agent account that pushed it for its maker; null when the maker did. */
   pushed_by?: string | null;
+  /** 0058 (D-130): what its maker said changed in this version; absent before the migration runs. */
+  what_changed?: string | null;
 };
 
 /** Every pack id ever published and who claimed it; `creator_id` null once that account is deleted (0046). */

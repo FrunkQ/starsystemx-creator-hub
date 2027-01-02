@@ -38,7 +38,7 @@ export const GET: RequestHandler = async ({ platform, params, url, setHeaders })
     newest: view.newest ? view.newest.slug : null,
     items: view.items.filter((i) => isServed(i.state)).map((i) => ({
       slug: i.slug, version: i.pack_version, revision: i.revision ?? null, sha256: i.sha256, byteSize: i.byte_size,
-      fingerprint: i.pack_fingerprint ?? null, licenceId: i.licence_id ?? licenceIdOf(i.licence), publishedAt: i.created_at,
+      fingerprint: i.pack_fingerprint ?? null, licenceId: i.licence_id ?? licenceIdOf(i.licence), publishedAt: i.created_at, changes: i.what_changed ?? null,
       url: `${site.url}/api/v4/${i.slug}`, fileUrl: `${site.url}/api/v4/${i.slug}/file`
     })),
     contents: view.contents.map((c) => ({ key: c.key, id: c.thing_id, name: c.name, figures: c.figures })),

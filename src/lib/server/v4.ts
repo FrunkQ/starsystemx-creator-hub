@@ -7,6 +7,7 @@ import type { HubEnv } from './db';
 import type { Viewer } from './auth';
 import { readV4, KEPT_PACK_FORMAT, type PackSummary, type CampaignSummary } from '$lib/v4/read';
 import { SUMMARY_MAX } from '$lib/v4/covers';
+import { aboutOf, type PackDoc } from '$lib/v4/packLabel';
 import { isAdmin } from './auth';
 import { sha256Hex } from '$lib/bundle/hash';
 import * as audit from './audit';
@@ -84,8 +85,10 @@ export async function publishV4(
     ? packRow(item, base, packSlug(item.packId, item.version))
     : campaignRow(item, base, await campaignSlug(sb, title));
 
-  // Before 0047 there is no fingerprint column: the row goes in without it (tolerant.ts).
-  const { error } = await tolerantWrite(fingerprint ? { ...row, pack_fingerprint: fingerprint } : row,
+  // What changed, as the pack itself says it (D-130).
+  const changed = item.kind === 'pack' ? aboutOf(JSON.parse(new TextDecoder().decode(read.bytes)) as PackDoc).changes?.trim().slice(0, 300) : null;
+  // Before 0047 there is no fingerprint column, and before 0058 none for what changed: the row goes in without them (tolerant.ts).
+  const { error } = await tolerantWrite({ ...row, ...(fingerprint ? { pack_fingerprint: fingerprint } : {}), ...(changed ? { what_changed: changed } : {}) },
     async (r) => sb.from('v4_items').insert(r as V4ItemRow));
   if (error) {
     // 23505: the unique pack version, taken between the check above and this insert. SX001 and

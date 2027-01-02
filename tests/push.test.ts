@@ -351,6 +351,19 @@ describe('stagePush checks the push as a whole (PH2)', () => {
     expect(r.ok && r.pictures.map((p) => p.state)).toEqual(['waiting', 'waiting']);
   });
 
+  it('keeps what changed: the sheet\'s words for the first file, else the pack\'s own, and nothing when neither said (D-130)', async () => {
+    const said = { ...yards(), about: { ...(yards() as Row).about, changes: 'Landing legs on every lander.' } };
+    const row = async (doc: unknown, listing = {}) => {
+      const e = empty();
+      const r = await stagePush(e.env, e.sb, ada, base([{ name: 'y.json', bytes: enc(doc as never) }], { listing }));
+      expect(r.problems).toEqual([]);
+      return e.inserted.v4_pushes[0].files[0].row;
+    };
+    expect((await row(said)).what_changed).toBe('Landing legs on every lander.');
+    expect((await row(said, { whatChanged: 'Legs, and a new hatch.' })).what_changed).toBe('Legs, and a new hatch.');
+    expect(await row(yards())).not.toHaveProperty('what_changed');
+  });
+
   it('a second push of the same campaign id is the next revision on the same listing', async () => {
     const { sb, env, inserted } = fakeEnv({
       v4_pushes: [], v4_pack_ids: [], v4_pack_versions: [],

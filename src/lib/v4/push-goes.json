@@ -20,6 +20,7 @@
     "export.packs": "goes",
     "export.head": "goes",
     "export.events": "goes",
+    "export.runs": "goes",
     "export.record": "asks",
     "export.record_head": "asks",
     "workspace": "goes",
